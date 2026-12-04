@@ -1,0 +1,12 @@
+# Task Tracker
+
+| Task ID | Description | Owner | Status | Dependencies |
+| --- | --- | --- | --- | --- |
+| INIT-001 | Initialize React, TypeScript, Vite, Tailwind, and React Router frontend foundation | Codex | Complete | None |
+| INIT-002 | Create project instructions, overview, plan, task tracker, and handoff directory | Codex | Complete | None |
+| UI-001 | Design and implement detailed role experiences | Antigravity | Planned | INIT-001, project owner review |
+| API-001 | Propose and implement local SQLite backend prototype | Codex | Planned | UI-001, project owner approval |
+| AUTH-001 | Define and implement authentication and role access | Codex | Planned | API-001, project owner approval |
+| MON-001 | Define monitoring and troubleshooting workflows | Codex | Planned | API-001, AUTH-001, project owner approval |
+| AI-001 | Evaluate and integrate an AI provider | Codex | Planned | MON-001, project owner approval |
+| QA-001 | Verify integration and test completed workflows | Cline | Planned | Relevant implementation tasks |
