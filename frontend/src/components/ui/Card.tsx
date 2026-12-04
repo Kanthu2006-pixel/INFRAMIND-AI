@@ -6,18 +6,12 @@ interface CardProps {
 }
 
 export function Card({ children, className = '' }: CardProps) {
-  return (
-    <section
-      className={`ui-card border border-slate-200 bg-white shadow-xs ${className}`.trim()}
-    >
-      {children}
-    </section>
-  )
+  return <section className={`ui-card ${className}`.trim()}>{children}</section>
 }
 
 export function CardHeader({ children, className = '' }: CardProps) {
   return (
-    <div className={`ui-card-header border-b border-slate-100 ${className}`.trim()}>
+    <div className={`ui-card-header border-b border-[#E2EAF3] ${className}`.trim()}>
       {children}
     </div>
   )
@@ -25,7 +19,9 @@ export function CardHeader({ children, className = '' }: CardProps) {
 
 export function CardTitle({ children, className = '' }: CardProps) {
   return (
-    <h3 className={`text-[length:var(--font-base)] font-semibold text-slate-900 ${className}`.trim()}>
+    <h3
+      className={`text-[length:var(--font-base)] font-semibold text-[#183153] ${className}`.trim()}
+    >
       {children}
     </h3>
   )
@@ -33,7 +29,9 @@ export function CardTitle({ children, className = '' }: CardProps) {
 
 export function CardDescription({ children, className = '' }: CardProps) {
   return (
-    <p className={`mt-1 text-[length:var(--font-xs)] text-slate-500 ${className}`.trim()}>
+    <p
+      className={`mt-0.5 text-[length:var(--font-xs)] text-[#64748B] ${className}`.trim()}
+    >
       {children}
     </p>
   )

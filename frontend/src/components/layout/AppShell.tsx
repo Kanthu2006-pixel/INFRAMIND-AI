@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getActiveNavItem, getRoleFromPathname } from '../../config/navigation'
+import { useAuth } from '../../context/useAuth'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 
@@ -8,38 +9,61 @@ interface AppShellProps {
   children: ReactNode
 }
 
+const DEFAULT_DISPLAY_NAMES = {
+  'super-admin': 'A. Sharma',
+  'lab-technician': 'R. Nair',
+  faculty: 'Faculty Member',
+} as const
+
 export function AppShell({ children }: AppShellProps) {
   const location = useLocation()
   const navigate = useNavigate()
+  const { session, switchRolePreview, logout } = useAuth()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
   const currentRole = getRoleFromPathname(location.pathname)
   const activeNavItem = getActiveNavItem(currentRole, location.pathname)
 
+  const displayName =
+    session && session.roleId === currentRole.id
+      ? session.displayName
+      : DEFAULT_DISPLAY_NAMES[currentRole.id]
+
+  const handleLogout = () => {
+    logout()
+    navigate('/')
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 md:flex">
+    <div className="min-h-screen bg-[#F3F7FC] text-[#183153] md:flex">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0D9EAA] focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
       >
         Skip to content
       </a>
 
       <Sidebar
         role={currentRole}
+        displayName={displayName}
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileMenuOpen}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        onLogout={handleLogout}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           role={currentRole}
           activeItem={activeNavItem}
+          displayName={displayName}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-          onSwitchRole={(targetPath) => navigate(targetPath)}
+          onSwitchRole={(roleId, targetPath) => {
+            switchRolePreview(roleId)
+            navigate(targetPath)
+          }}
         />
 
         <main id="main-content" className="flex-1">

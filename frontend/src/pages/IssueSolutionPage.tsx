@@ -43,35 +43,35 @@ const ROLE_LABELS: Record<RoleId, ApprovedRole> = {
 }
 
 const PRIORITY_STYLES: Record<IssuePriority, string> = {
-  high: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/80',
-  medium: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80',
-  low: 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200',
+  high: 'bg-[#DC4545]/10 text-[#DC4545]',
+  medium: 'bg-[#F59E0B]/15 text-[#B45309]',
+  low: 'bg-slate-100 text-[#64748B]',
 }
 
 const STATUS_STYLES: Record<IssueStatus, { label: string; className: string }> = {
-  open: { label: 'Open', className: 'bg-rose-50 text-rose-700' },
-  assigned: { label: 'Assigned', className: 'bg-slate-100 text-slate-700' },
-  in_progress: { label: 'In Progress', className: 'bg-blue-50 text-blue-700' },
+  open: { label: 'Open', className: 'bg-[#DC4545]/10 text-[#DC4545]' },
+  assigned: { label: 'Assigned', className: 'bg-slate-100 text-[#183153]' },
+  in_progress: { label: 'In Progress', className: 'bg-[#E6F7F8] text-[#0D9EAA]' },
   awaiting_approval: {
     label: 'Awaiting Approval',
-    className: 'bg-amber-50 text-amber-700',
+    className: 'bg-[#F59E0B]/15 text-[#B45309]',
   },
-  resolved: { label: 'Resolved', className: 'bg-emerald-50 text-emerald-700' },
+  resolved: { label: 'Resolved', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
 }
 
 const CONFIDENCE_STYLES: Record<DiagnosticConfidence, { label: string; className: string }> = {
-  high: { label: 'High Confidence', className: 'bg-emerald-50 text-emerald-700' },
-  moderate: { label: 'Moderate Confidence', className: 'bg-blue-50 text-blue-700' },
+  high: { label: 'High Confidence', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
+  moderate: { label: 'Moderate Confidence', className: 'bg-[#E6F7F8] text-[#123F68]' },
   insufficient: {
     label: 'Insufficient Evidence',
-    className: 'bg-amber-50 text-amber-700',
+    className: 'bg-[#F59E0B]/15 text-[#B45309]',
   },
 }
 
 const APPROVAL_STYLES: Record<RepairApprovalStatus, { label: string; className: string }> = {
-  pending: { label: 'Pending Super Admin Approval', className: 'bg-amber-50 text-amber-700' },
-  approved: { label: 'Approved', className: 'bg-emerald-50 text-emerald-700' },
-  rejected: { label: 'Rejected', className: 'bg-rose-50 text-rose-700' },
+  pending: { label: 'Pending Super Admin Approval', className: 'bg-[#F59E0B]/15 text-[#B45309]' },
+  approved: { label: 'Approved', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
+  rejected: { label: 'Rejected', className: 'bg-[#DC4545]/10 text-[#DC4545]' },
 }
 
 const LIFECYCLE_STEPS: readonly { status: IssueStatus; label: string }[] = [
@@ -144,7 +144,6 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
       if (statusFilter !== 'all' && issue.status !== statusFilter) return false
       if (!q) return true
       return (
-        issue.id.toLowerCase().includes(q) ||
         issue.computerId.toLowerCase().includes(q) ||
         issue.labName.toLowerCase().includes(q) ||
         issue.title.toLowerCase().includes(q) ||
@@ -207,13 +206,14 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
       setProposedAction('')
       setEstimatedImpact('')
       setFeedbackMessage(
-        `Advisory repair request submitted for ${selectedIssue.id}. Awaiting Super Admin approval.`,
+        `Advisory repair request submitted for ${selectedIssue.computerId}. Awaiting Super Admin approval.`,
       )
     }
   }
 
   const handleRepairDecision = async (
     requestId: string,
+    computerId: string,
     decision: 'approved' | 'rejected',
   ) => {
     const ok = await decideRepairRequest({
@@ -225,7 +225,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
     if (ok) {
       setReviewNote('')
       setFeedbackMessage(
-        `Repair request ${requestId} marked ${decision}. Recorded in Audit Logs.`,
+        `Repair request for ${computerId} marked ${decision}. Recorded in Audit Logs.`,
       )
     }
   }
@@ -233,7 +233,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
   if (isLoading && !dataset) {
     return (
       <PageContainer>
-        <LoadingState label="Loading issue reports and diagnostic workflows..." />
+        <LoadingState label="Loading INFRAMIND AI issue reports and diagnostic workflows..." />
       </PageContainer>
     )
   }
@@ -241,7 +241,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow={`${roleLabel} Workspace`}
+        eyebrow={`INFRAMIND AI · ${roleLabel}`}
         title="Issue & Solution"
         description={
           isFaculty
@@ -280,7 +280,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
             <button
               type="button"
               onClick={() => setReportFormToggle(!showReportForm)}
-              className="cursor-pointer rounded-lg border border-blue-200 bg-blue-600 px-3.5 py-2 text-xs font-medium text-white shadow-2xs hover:bg-blue-700"
+              className="ui-control cursor-pointer bg-[#0D9EAA] px-3.5 text-[length:var(--font-xs)] font-semibold text-white shadow-2xs hover:bg-[#0A848F]"
             >
               {showReportForm ? 'Hide report form' : 'Report an issue'}
             </button>
@@ -423,7 +423,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                 <button
                   type="submit"
                   disabled={isMutating}
-                  className="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  className="ui-control cursor-pointer bg-[#0D9EAA] px-4 text-xs font-semibold text-white hover:bg-[#0A848F] disabled:opacity-60"
                 >
                   {isMutating ? 'Submitting...' : 'Submit Issue Report'}
                 </button>
@@ -459,13 +459,12 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-mono font-semibold text-blue-700">
-                          {req.id}
+                        <span className="font-mono font-semibold text-[#123F68]">
+                          {issue.computerId}
                         </span>
-                        <span className="font-mono font-semibold text-slate-800">
-                          {issue.id} · {issue.computerId}
-                        </span>
-                        <span className="text-slate-500">{issue.labName}</span>
+                        <span className="text-[#64748B]">·</span>
+                        <span className="font-medium text-[#183153]">{issue.title}</span>
+                        <span className="text-[#64748B]">({issue.labName})</span>
                       </div>
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
@@ -500,16 +499,20 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         <button
                           type="button"
                           disabled={isMutating}
-                          onClick={() => void handleRepairDecision(req.id, 'approved')}
-                          className="cursor-pointer rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+                          onClick={() =>
+                            void handleRepairDecision(req.id, issue.computerId, 'approved')
+                          }
+                          className="cursor-pointer rounded-md bg-[#16A36A] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
                         >
                           Approve Repair
                         </button>
                         <button
                           type="button"
                           disabled={isMutating}
-                          onClick={() => void handleRepairDecision(req.id, 'rejected')}
-                          className="cursor-pointer rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                          onClick={() =>
+                            void handleRepairDecision(req.id, issue.computerId, 'rejected')
+                          }
+                          className="cursor-pointer rounded-md border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-1.5 text-xs font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
                         >
                           Reject
                         </button>
@@ -533,9 +536,9 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search issue ID, PC, or summary..."
+                    placeholder="Search computer, lab, or summary..."
                     aria-label="Search issues"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153] placeholder:text-[#64748B]/70 focus:border-[#0D9EAA] focus:outline-none"
                   />
                   <select
                     value={statusFilter}
@@ -603,14 +606,9 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-semibold text-blue-700">
-                                  {issue.id}
-                                </span>
-                                <span className="font-mono text-xs font-medium text-slate-800">
-                                  {issue.computerId}
-                                </span>
-                              </div>
+                              <span className="font-mono text-xs font-semibold text-[#123F68]">
+                                {issue.computerId}
+                              </span>
                               <span
                                 className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${statusMeta.className}`}
                               >
@@ -645,10 +643,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                 <CardHeader className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-blue-700">
-                        {selectedIssue.id}
-                      </span>
-                      <span className="font-mono text-xs font-semibold text-slate-800">
+                      <span className="font-mono text-xs font-semibold text-[#123F68]">
                         {selectedIssue.computerId}
                       </span>
                       <span
@@ -694,12 +689,12 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                             <div key={step.status} className="text-center">
                               <div
                                 className={`h-1.5 rounded-full ${
-                                  isCompletedOrCurrent ? 'bg-blue-600' : 'bg-slate-200'
+                                  isCompletedOrCurrent ? 'bg-[#0D9EAA]' : 'bg-[#E2EAF3]'
                                 }`}
                               />
                               <span
                                 className={`mt-1 block text-[11px] font-medium ${
-                                  isCompletedOrCurrent ? 'text-slate-900' : 'text-slate-400'
+                                  isCompletedOrCurrent ? 'text-[#183153]' : 'text-[#64748B]'
                                 }`}
                               >
                                 {step.label}
@@ -897,10 +892,10 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <h4 className="text-sm font-semibold text-slate-900">
-                            Repair Approval Status ({selectedIssue.repairRequest.id})
+                          <h4 className="text-sm font-semibold text-[#183153]">
+                            Repair Approval Status
                           </h4>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[#64748B]">
                             Requested by {selectedIssue.repairRequest.requestedByName} on{' '}
                             {selectedIssue.repairRequest.requestedAt}
                           </p>
@@ -947,10 +942,11 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                               onClick={() =>
                                 void handleRepairDecision(
                                   selectedIssue.repairRequest!.id,
+                                  selectedIssue.computerId,
                                   'approved',
                                 )
                               }
-                              className="cursor-pointer rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+                              className="cursor-pointer rounded-lg bg-[#16A36A] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
                             >
                               Approve Repair Request
                             </button>
@@ -960,10 +956,11 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                               onClick={() =>
                                 void handleRepairDecision(
                                   selectedIssue.repairRequest!.id,
+                                  selectedIssue.computerId,
                                   'rejected',
                                 )
                               }
-                              className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                              className="cursor-pointer rounded-lg border border-[#DC4545]/30 bg-[#DC4545]/10 px-3.5 py-1.5 text-xs font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
                             >
                               Reject Request
                             </button>
@@ -1002,7 +999,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                       <button
                         type="submit"
                         disabled={isMutating}
-                        className="cursor-pointer rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                        className="ui-control cursor-pointer bg-[#0D9EAA] px-3.5 text-xs font-semibold text-white hover:bg-[#0A848F] disabled:opacity-60"
                       >
                         Request Super Admin Approval
                       </button>

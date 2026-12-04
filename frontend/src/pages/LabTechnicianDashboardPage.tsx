@@ -1,34 +1,19 @@
 import { useMemo, useState } from 'react'
 import { AssignedIssuesCard } from '../components/dashboard/lab-technician/AssignedIssuesCard'
 import { ComputerOverviewCard } from '../components/dashboard/lab-technician/ComputerOverviewCard'
-import { TechQuickActionsCard } from '../components/dashboard/lab-technician/TechQuickActionsCard'
 import { TechRecentActivityCard } from '../components/dashboard/lab-technician/TechRecentActivityCard'
 import { TroubleshootingOverviewCard } from '../components/dashboard/lab-technician/TroubleshootingOverviewCard'
 import { StatCard } from '../components/dashboard/StatCard'
 import {
-  CalendarIcon,
+  AlertTriangleIcon,
   CheckCircleIcon,
   ClipboardListIcon,
   ClockIcon,
   RefreshCwIcon,
 } from '../components/icons/DashboardIcons'
-import { WrenchIcon } from '../components/icons/NavIcons'
 import { PageContainer } from '../components/ui/PageContainer'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { LAB_TECHNICIAN_DEMO_SNAPSHOTS } from '../data/labTechnicianDashboardData'
-
-function formatCurrentDate(date: Date): string {
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(date)
-  } catch {
-    return date.toDateString()
-  }
-}
 
 function formatTimeStamp(date: Date): string {
   try {
@@ -50,12 +35,12 @@ export function LabTechnicianDashboardPage() {
 
   const stats = useMemo(() => {
     const totalAssigned = snapshot.assignedIssues.length
-    const pendingCount = snapshot.assignedIssues.filter(
-      (issue) => issue.status === 'pending',
+    const pendingApprovals = snapshot.troubleshootingCases.filter(
+      (item) => item.approvalStatus === 'pending-approval',
     ).length
-    const inProgressCount = snapshot.assignedIssues.filter(
-      (issue) => issue.status === 'in-progress',
-    ).length
+    const computersNeedingAttention = snapshot.groupedComputers
+      .flatMap((g) => g.computers)
+      .filter((c) => c.computerStatus !== 'online').length
     const resolvedCount = snapshot.assignedIssues.filter(
       (issue) => issue.status === 'resolved',
     ).length
@@ -65,8 +50,8 @@ export function LabTechnicianDashboardPage() {
 
     return {
       totalAssigned,
-      pendingCount,
-      inProgressCount,
+      pendingApprovals,
+      computersNeedingAttention,
       resolvedCount,
       highPriorityCount,
     }
@@ -79,101 +64,89 @@ export function LabTechnicianDashboardPage() {
 
   return (
     <PageContainer>
-      {/* A. Welcome section */}
-      <div className="space-y-3">
+      {/* Welcome section */}
+      <div className="space-y-2.5">
         <SectionHeader
-          eyebrow="Lab Technician Workspace"
-          title="Lab Technician Dashboard"
-          description="Track assigned laboratory computer issues, inspect workstation status by lab, and review sample troubleshooting progress."
+          eyebrow="INFRAMIND AI · Detect · Diagnose · Resolve"
+          title="Welcome, Lab Technician"
+          description="Monitor assigned computer issues, inspect workstation health, and track repair approvals."
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="ui-control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-[length:var(--font-xs)] font-medium text-slate-700 shadow-2xs">
-                <CalendarIcon className="h-3.5 w-3.5 text-slate-400" />
-                <span>{formatCurrentDate(lastRefreshedAt)}</span>
-              </span>
-
-              <button
-                type="button"
-                onClick={handleRefreshDemoData}
-                className="ui-control inline-flex cursor-pointer items-center gap-1.5 border border-blue-200 bg-blue-600 px-3.5 text-[length:var(--font-xs)] font-medium text-white shadow-2xs hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-              >
-                <RefreshCwIcon className="h-3.5 w-3.5" />
-                <span>Refresh demo data</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleRefreshDemoData}
+              className="ui-control inline-flex cursor-pointer items-center gap-1.5 bg-[#0D9EAA] px-3.5 text-[length:var(--font-xs)] font-semibold text-white shadow-2xs hover:bg-[#0A848F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9EAA] focus-visible:ring-offset-2"
+            >
+              <RefreshCwIcon className="h-3.5 w-3.5" />
+              <span>Refresh demo data</span>
+            </button>
           }
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2EAF3] bg-white px-3.5 py-2 text-[length:var(--font-xs)] text-[#64748B]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
+            <span className="inline-flex items-center rounded-md bg-[#E6F7F8] px-2 py-0.5 font-semibold text-[#123F68]">
               Demo Mode
             </span>
             <span>
-              Displaying <strong className="font-medium text-slate-800">{snapshot.snapshotLabel}</strong> — demonstration data only; live diagnostics and repair execution are not active.
+              <strong className="font-medium text-[#183153]">{snapshot.snapshotLabel}</strong> — advisory diagnostics only; no remote repair execution is active.
             </span>
           </div>
-          <span className="text-slate-500">
-            Last refreshed: {formatTimeStamp(lastRefreshedAt)}
-          </span>
+          <span>Last refreshed: {formatTimeStamp(lastRefreshedAt)}</span>
         </div>
       </div>
 
-      {/* B. Overview cards */}
-      <section aria-label="Technician issue statistics" className="ui-stat-grid">
+      {/* Horizontal statistic cards */}
+      <section aria-label="Technician overview statistics" className="ui-stat-grid">
         <StatCard
           title="Assigned Issues"
           value={stats.totalAssigned}
           icon={<ClipboardListIcon className="h-5 w-5" />}
           statusLabel={`${stats.highPriorityCount} High Priority`}
           tone="neutral"
-          description="Sample queue"
+          description="Assigned queue"
         />
         <StatCard
-          title="Pending Issues"
-          value={stats.pendingCount}
+          title="Pending Approvals"
+          value={stats.pendingApprovals}
           icon={<ClockIcon className="h-5 w-5" />}
-          statusLabel="Awaiting Triage"
+          statusLabel="Awaiting Super Admin"
           tone="warning"
-          description="Demo queue"
+          description="Repair review"
         />
         <StatCard
-          title="Issues In Progress"
-          value={stats.inProgressCount}
-          icon={<WrenchIcon className="h-5 w-5" />}
-          statusLabel="Under Review"
-          tone="neutral"
-          description="Sample diagnostics"
+          title="Computers Requiring Attention"
+          value={stats.computersNeedingAttention}
+          icon={<AlertTriangleIcon className="h-5 w-5" />}
+          statusLabel="Offline / Maintenance"
+          tone={stats.computersNeedingAttention > 0 ? 'danger' : 'success'}
+          description="Across sample labs"
         />
         <StatCard
           title="Resolved Issues"
           value={stats.resolvedCount}
           icon={<CheckCircleIcon className="h-5 w-5" />}
-          statusLabel="Completed (Demo)"
+          statusLabel="Completed"
           tone="success"
-          description="Current shift sample"
+          description="Current shift"
         />
       </section>
 
-      {/* C. Assigned Issues */}
-      <AssignedIssuesCard issues={snapshot.assignedIssues} />
-
-      {/* D. Computer Overview & G. Quick Actions */}
-      <div className="ui-grid grid-cols-1 xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <ComputerOverviewCard groups={snapshot.groupedComputers} />
+      {/* Two-column row 1: Assigned Issues + Computer Status */}
+      <div className="ui-grid grid-cols-1 xl:grid-cols-12">
+        <div className="xl:col-span-7">
+          <AssignedIssuesCard issues={snapshot.assignedIssues} />
         </div>
-        <div className="xl:col-span-1">
-          <TechQuickActionsCard />
+        <div className="xl:col-span-5">
+          <ComputerOverviewCard groups={snapshot.groupedComputers} />
         </div>
       </div>
 
-      {/* E. Troubleshooting Overview & F. Recent Activity */}
-      <div className="ui-grid grid-cols-1 xl:grid-cols-3">
-        <div className="xl:col-span-2">
+      {/* Two-column row 2: Pending Repair Approvals + Recent Troubleshooting Activity */}
+      <div className="ui-grid grid-cols-1 xl:grid-cols-12">
+        <div className="xl:col-span-7">
           <TroubleshootingOverviewCard cases={snapshot.troubleshootingCases} />
         </div>
-        <div className="xl:col-span-1">
+        <div className="xl:col-span-5">
           <TechRecentActivityCard events={snapshot.recentActivity} />
         </div>
       </div>

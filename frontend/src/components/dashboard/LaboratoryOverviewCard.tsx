@@ -15,32 +15,32 @@ function getLabStatus(lab: LaboratorySummary) {
   if (lab.offlineComputers >= 3 || lab.issueCount >= 2) {
     return {
       label: 'Needs Attention',
-      className: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80',
+      className: 'bg-[#F59E0B]/15 text-[#B45309]',
     }
   }
   if (lab.offlineComputers > 0 || lab.issueCount > 0) {
     return {
       label: 'Minor Alerts',
-      className: 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200',
+      className: 'bg-[#E6F7F8] text-[#123F68]',
     }
   }
   return {
     label: 'Operational',
-    className: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80',
+    className: 'bg-[#16A36A]/12 text-[#16A36A]',
   }
 }
 
 export function LaboratoryOverviewCard({ laboratories }: LaboratoryOverviewCardProps) {
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>Laboratory Overview</CardTitle>
           <CardDescription>
-            Sample workstation availability and open issue counts by campus laboratory.
+            Workstation availability and issue counts across campus laboratories.
           </CardDescription>
         </div>
-        <span className="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+        <span className="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-md bg-[#F3F7FC] px-2.5 py-1 text-[length:var(--font-2xs)] font-medium text-[#64748B]">
           Demo Data · {laboratories.length} Labs
         </span>
       </CardHeader>
@@ -49,7 +49,7 @@ export function LaboratoryOverviewCard({ laboratories }: LaboratoryOverviewCardP
         <div className="ui-table-wrap">
           <table className="w-full min-w-[460px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-[#E2EAF3] bg-[#F8FBFF] font-semibold uppercase tracking-wider text-[#64748B]">
                 <th scope="col" className="ui-table-th">
                   Laboratory
                 </th>
@@ -70,30 +70,32 @@ export function LaboratoryOverviewCard({ laboratories }: LaboratoryOverviewCardP
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2EAF3]">
               {laboratories.map((lab) => {
                 const status = getLabStatus(lab)
                 return (
-                  <tr key={lab.id} className="hover:bg-slate-50/70">
+                  <tr key={lab.id} className="hover:bg-[#F3F7FC]/70">
                     <td className="ui-table-td">
-                      <p className="font-medium text-slate-900">{lab.name}</p>
-                      <p className="text-[length:var(--font-xs)] text-slate-500">{lab.location}</p>
+                      <p className="font-medium text-[#183153]">{lab.name}</p>
+                      <p className="text-[length:var(--font-xs)] text-[#64748B]">
+                        {lab.location}
+                      </p>
                     </td>
-                    <td className="ui-table-td text-right font-medium tabular-nums text-slate-700">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-[#183153]">
                       {lab.totalComputers}
                     </td>
-                    <td className="ui-table-td text-right font-medium tabular-nums text-emerald-700">
+                    <td className="ui-table-td text-right font-semibold tabular-nums text-[#16A36A]">
                       {lab.onlineComputers}
                     </td>
-                    <td className="ui-table-td text-right font-medium tabular-nums text-slate-700">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-[#64748B]">
                       {lab.offlineComputers}
                     </td>
-                    <td className="ui-table-td text-right font-medium tabular-nums text-slate-900">
+                    <td className="ui-table-td text-right font-semibold tabular-nums text-[#183153]">
                       {lab.issueCount}
                     </td>
                     <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[length:var(--font-xs)] font-medium ${status.className}`}
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[length:var(--font-2xs)] font-medium ${status.className}`}
                       >
                         {status.label}
                       </span>

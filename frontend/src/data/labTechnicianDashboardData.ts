@@ -80,7 +80,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
             computerId: 'HW108-PC-03',
             laboratory: 'Hardware & Embedded Lab 108',
             computerStatus: 'offline',
-            issueStatus: 'In Progress (ISS-3012)',
+            issueStatus: 'In Progress',
           },
           {
             computerId: 'HW108-PC-08',
@@ -104,13 +104,13 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
             computerId: 'CS101-PC-14',
             laboratory: 'CS Lab 101 — Systems & Networks',
             computerStatus: 'online',
-            issueStatus: 'In Progress (ISS-3011)',
+            issueStatus: 'In Progress',
           },
           {
             computerId: 'CS101-PC-06',
             laboratory: 'CS Lab 101 — Systems & Networks',
             computerStatus: 'online',
-            issueStatus: 'Resolved (ISS-3007)',
+            issueStatus: 'Resolved',
           },
           {
             computerId: 'CS101-PC-22',
@@ -128,7 +128,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
             computerId: 'SE302-PC-21',
             laboratory: 'Software Engineering Lab 302',
             computerStatus: 'offline',
-            issueStatus: 'Pending (ISS-3010)',
+            issueStatus: 'Pending Triage',
           },
           {
             computerId: 'SE302-PC-04',
@@ -184,7 +184,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
       {
         id: 'TACT-505',
         category: 'issue-assigned',
-        title: 'Issue assigned: ISS-3012 (HW108-PC-03)',
+        title: 'Issue assigned on HW108-PC-03',
         detail: 'Network connectivity incident assigned for Lab Technician triage.',
         timestamp: '18 mins ago',
       },
@@ -192,14 +192,14 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
         id: 'TACT-504',
         category: 'investigation-started',
         title: 'Investigation started on CS101-PC-14',
-        detail: 'Began reviewing sample display driver logs for ISS-3011.',
+        detail: 'Began reviewing sample display driver logs for VM session reset.',
         timestamp: '35 mins ago',
       },
       {
         id: 'TACT-503',
         category: 'solution-suggested',
         title: 'Solution suggested for SE302-PC-21',
-        detail: 'Documented maintenance-image filesystem check steps for ISS-3010.',
+        detail: 'Documented maintenance-image filesystem check steps for boot issue.',
         timestamp: '52 mins ago',
       },
       {
@@ -212,7 +212,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
       {
         id: 'TACT-501',
         category: 'issue-resolved',
-        title: 'Issue marked resolved: ISS-3008 (GC105-PC-18)',
+        title: 'Issue marked resolved on GC105-PC-18',
         detail: 'Front-panel USB dock stability verified in sample maintenance log.',
         timestamp: '3 hours ago',
       },
@@ -297,7 +297,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
             computerId: 'HW108-PC-03',
             laboratory: 'Hardware & Embedded Lab 108',
             computerStatus: 'maintenance',
-            issueStatus: 'In Progress (ISS-3012)',
+            issueStatus: 'In Progress',
           },
           {
             computerId: 'HW108-PC-08',
@@ -327,7 +327,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
             computerId: 'CS101-PC-06',
             laboratory: 'CS Lab 101 — Systems & Networks',
             computerStatus: 'online',
-            issueStatus: 'Resolved (ISS-3007)',
+            issueStatus: 'Resolved',
           },
           {
             computerId: 'CS101-PC-22',
@@ -345,7 +345,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
             computerId: 'SE302-PC-21',
             laboratory: 'Software Engineering Lab 302',
             computerStatus: 'maintenance',
-            issueStatus: 'In Progress (ISS-3010)',
+            issueStatus: 'In Progress',
           },
           {
             computerId: 'SE302-PC-04',
@@ -401,7 +401,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
       {
         id: 'TACT-506',
         category: 'issue-resolved',
-        title: 'Issue marked resolved: ISS-3011 (CS101-PC-14)',
+        title: 'Issue marked resolved on CS101-PC-14',
         detail: 'Sample display driver stability verified across VM test session.',
         timestamp: 'Just now (Demo)',
       },
@@ -415,7 +415,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
       {
         id: 'TACT-504',
         category: 'issue-assigned',
-        title: 'Issue assigned: ISS-3012 (HW108-PC-03)',
+        title: 'Issue assigned on HW108-PC-03',
         detail: 'Network connectivity incident assigned for Lab Technician triage.',
         timestamp: '18 mins ago',
       },
@@ -423,7 +423,7 @@ export const LAB_TECHNICIAN_DEMO_SNAPSHOTS: readonly LabTechnicianSnapshot[] = [
         id: 'TACT-503',
         category: 'solution-suggested',
         title: 'Solution suggested for SE302-PC-21',
-        detail: 'Documented maintenance-image filesystem check steps for ISS-3010.',
+        detail: 'Documented maintenance-image filesystem check steps for boot issue.',
         timestamp: '52 mins ago',
       },
       {

@@ -15,19 +15,9 @@ import {
   SimulatedDataBanner,
 } from '../components/ui/WorkspaceStateNotice'
 import { useLabData } from '../context/useLabData'
-import type { ApprovedRole, PrototypeSettings } from '../types/labContract'
-import type { RoleId } from '../types/navigation'
+import type { PrototypeSettings } from '../types/labContract'
 
-interface SettingsPageProps {
-  roleId: Exclude<RoleId, 'faculty'>
-}
-
-const ROLE_LABELS: Record<Exclude<RoleId, 'faculty'>, ApprovedRole> = {
-  'super-admin': 'Super Admin',
-  'lab-technician': 'Lab Technician',
-}
-
-export function SettingsPage({ roleId }: SettingsPageProps) {
+export function SettingsPage() {
   const {
     dataset,
     isLoading,
@@ -38,9 +28,6 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
     resetDemoData,
     clearError,
   } = useLabData()
-
-  const roleLabel = ROLE_LABELS[roleId]
-  const isSuperAdmin = roleId === 'super-admin'
 
   const [draft, setDraft] = useState<
     Partial<Omit<PrototypeSettings, 'requireSuperAdminApprovalForRepairs' | 'updatedAt'>>
@@ -67,23 +54,18 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
   const handleSave = async (event: FormEvent) => {
     event.preventDefault()
     const ok = await updateSettings(
-      isSuperAdmin
-        ? {
-            simulatedPollingIntervalSeconds: pollingSeconds,
-            offlineAlertThresholdCount: offlineThreshold,
-            highSeverityBannerEnabled: highSeverityBanner,
-            compactTablesByDefault: compactTables,
-          }
-        : {
-            highSeverityBannerEnabled: highSeverityBanner,
-            compactTablesByDefault: compactTables,
-          },
-      roleLabel,
-      roleLabel,
+      {
+        simulatedPollingIntervalSeconds: pollingSeconds,
+        offlineAlertThresholdCount: offlineThreshold,
+        highSeverityBannerEnabled: highSeverityBanner,
+        compactTablesByDefault: compactTables,
+      },
+      'Super Admin',
+      'A. Sharma',
     )
     if (ok) {
       setDraft({})
-      setSavedNotice('Workspace settings saved to prototype store.')
+      setSavedNotice('INFRAMIND AI workspace settings saved to prototype store.')
     }
   }
 
@@ -96,7 +78,7 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
   if (isLoading && !dataset) {
     return (
       <PageContainer>
-        <LoadingState label="Loading workspace settings..." />
+        <LoadingState label="Loading INFRAMIND AI administrative settings..." />
       </PageContainer>
     )
   }
@@ -104,25 +86,25 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow={`${roleLabel} Workspace`}
+        eyebrow="INFRAMIND AI · Super Admin"
         title="Settings"
-        description={
-          isSuperAdmin
-            ? 'Configure campus laboratory prototype thresholds, advisory policies, and demo data state.'
-            : 'Configure Lab Technician display preferences for issue queues and alerts.'
-        }
+        description="Configure campus laboratory prototype thresholds, advisory policies, and demo data state."
       />
 
-      <SimulatedDataBanner context="Settings persist locally in prototype mode; authentication, email alerts, and real agent polling are not active." />
+      <SimulatedDataBanner context="Administrative settings persist locally in prototype mode; email alerts and live agent polling are not active." />
 
       {error ? (
-        <ErrorBanner message={error} onRetry={() => void refreshDataset()} onDismiss={clearError} />
+        <ErrorBanner
+          message={error}
+          onRetry={() => void refreshDataset()}
+          onDismiss={clearError}
+        />
       ) : null}
 
       {savedNotice ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#16A36A]/30 bg-[#16A36A]/10 px-4 py-3 text-xs font-medium text-[#16A36A]">
           <div className="flex items-center gap-2">
-            <CheckCircleIcon className="h-4 w-4 text-emerald-600" />
+            <CheckCircleIcon className="h-4 w-4" />
             <span>{savedNotice}</span>
           </div>
           <button
@@ -135,76 +117,83 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-[var(--section-gap)]">
-        {isSuperAdmin ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Campus Prototype Thresholds</CardTitle>
-              <CardDescription>
-                Administrative parameters used by the simulated dashboard views.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="polling-interval" className="block text-xs font-medium text-slate-700">
-                  Simulated Refresh Interval (seconds)
-                </label>
-                <input
-                  id="polling-interval"
-                  type="number"
-                  min={10}
-                  max={300}
-                  value={pollingSeconds}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      simulatedPollingIntervalSeconds: Number(e.target.value),
-                    }))
-                  }
-                  className="ui-control mt-1 w-full border border-slate-200 bg-white px-3 text-slate-900"
-                />
-              </div>
+      <form
+        onSubmit={(e) => void handleSave(e)}
+        className="flex flex-col gap-[var(--section-gap)]"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Campus Prototype Thresholds</CardTitle>
+            <CardDescription>
+              Administrative parameters used by the simulated dashboard views.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="polling-interval"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                Simulated Refresh Interval (seconds)
+              </label>
+              <input
+                id="polling-interval"
+                type="number"
+                min={10}
+                max={300}
+                value={pollingSeconds}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    simulatedPollingIntervalSeconds: Number(e.target.value),
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
 
-              <div>
-                <label htmlFor="offline-threshold" className="block text-xs font-medium text-slate-700">
-                  Lab Offline Attention Threshold (computers)
-                </label>
-                <input
-                  id="offline-threshold"
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={offlineThreshold}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      offlineAlertThresholdCount: Number(e.target.value),
-                    }))
-                  }
-                  className="ui-control mt-1 w-full border border-slate-200 bg-white px-3 text-slate-900"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="offline-threshold"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                Lab Offline Attention Threshold (computers)
+              </label>
+              <input
+                id="offline-threshold"
+                type="number"
+                min={1}
+                max={20}
+                value={offlineThreshold}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    offlineAlertThresholdCount: Number(e.target.value),
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
 
-              <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-                <span className="font-semibold text-slate-900">
-                  Safety Policy (Locked):
-                </span>{' '}
-                All repair recommendations remain advisory and require Super Admin approval; automated remote repair execution is disabled.
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
+            <div className="rounded-lg border border-[#E2EAF3] bg-[#F3F7FC] px-4 py-3 text-[length:var(--font-xs)] text-[#64748B] sm:col-span-2">
+              <span className="font-semibold text-[#183153]">
+                Safety Policy (Locked):
+              </span>{' '}
+              All repair recommendations remain advisory and require Super Admin approval; automated remote repair execution is disabled.
+            </div>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>
             <CardTitle>Display &amp; Alert Preferences</CardTitle>
             <CardDescription>
-              Saved preferences for {roleLabel} views. Last updated:{' '}
+              Saved preferences for Super Admin views. Last updated:{' '}
               {dataset?.settings.updatedAt ?? 'Initial seed'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+            <label className="flex items-start gap-3 rounded-lg border border-[#E2EAF3] p-3 text-sm">
               <input
                 type="checkbox"
                 checked={highSeverityBanner}
@@ -214,19 +203,19 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
                     highSeverityBannerEnabled: e.target.checked,
                   }))
                 }
-                className="mt-0.5 rounded border-slate-300 text-blue-600"
+                className="mt-0.5 rounded border-[#E2EAF3] text-[#0D9EAA]"
               />
               <span>
-                <span className="block font-medium text-slate-900">
+                <span className="block font-medium text-[#183153]">
                   Highlight high-priority laboratory issues
                 </span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-[#64748B]">
                   Keep high-severity alerts prioritized at the top of dashboard summaries.
                 </span>
               </span>
             </label>
 
-            <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+            <label className="flex items-start gap-3 rounded-lg border border-[#E2EAF3] p-3 text-sm">
               <input
                 type="checkbox"
                 checked={compactTables}
@@ -236,36 +225,32 @@ export function SettingsPage({ roleId }: SettingsPageProps) {
                     compactTablesByDefault: e.target.checked,
                   }))
                 }
-                className="mt-0.5 rounded border-slate-300 text-blue-600"
+                className="mt-0.5 rounded border-[#E2EAF3] text-[#0D9EAA]"
               />
               <span>
-                <span className="block font-medium text-slate-900">
+                <span className="block font-medium text-[#183153]">
                   Prefer compact table density
                 </span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-[#64748B]">
                   Stores preference for dense workstation and audit log tables.
                 </span>
               </span>
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              {isSuperAdmin ? (
-                <button
-                  type="button"
-                  disabled={isMutating}
-                  onClick={() => void handleReset()}
-                  className="ui-control cursor-pointer border border-rose-200 bg-rose-50 px-3.5 text-[length:var(--font-xs)] font-medium text-rose-700 hover:bg-rose-100"
-                >
-                  Reset Demo Workspace Data
-                </button>
-              ) : (
-                <span />
-              )}
+              <button
+                type="button"
+                disabled={isMutating}
+                onClick={() => void handleReset()}
+                className="ui-control cursor-pointer border border-[#DC4545]/30 bg-[#DC4545]/8 px-3.5 text-[length:var(--font-xs)] font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
+              >
+                Reset Demo Workspace Data
+              </button>
 
               <button
                 type="submit"
                 disabled={isMutating}
-                className="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                className="ui-control cursor-pointer bg-[#0D9EAA] px-4 text-[length:var(--font-xs)] font-semibold text-white hover:bg-[#0A848F] disabled:opacity-60"
               >
                 {isMutating ? 'Saving...' : 'Save Settings'}
               </button>

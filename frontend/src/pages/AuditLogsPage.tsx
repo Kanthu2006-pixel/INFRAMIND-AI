@@ -16,7 +16,7 @@ import {
   SimulatedDataBanner,
 } from '../components/ui/WorkspaceStateNotice'
 import { useLabData } from '../context/useLabData'
-import type { ApprovedRole, AuditEventType } from '../types/labContract'
+import type { ApprovedRole, AuditEventType, AuditLogRecord } from '../types/labContract'
 import type { RoleId } from '../types/navigation'
 
 interface AuditLogsPageProps {
@@ -42,6 +42,21 @@ const EVENT_LABELS: Record<AuditEventType, string> = {
   settings_updated: 'Settings Updated',
 }
 
+function getSafeTargetLabel(entry: AuditLogRecord): string {
+  switch (entry.targetType) {
+    case 'issue':
+      return 'Workstation Issue'
+    case 'repair_request':
+      return 'Repair Approval'
+    case 'computer':
+      return entry.targetId
+    case 'user':
+      return 'Staff Record'
+    case 'settings':
+      return 'Workspace Settings'
+  }
+}
+
 export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
   const { dataset, isLoading, error, refreshDataset, clearError } = useLabData()
   const [searchQuery, setSearchQuery] = useState('')
@@ -58,8 +73,7 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
       if (actorFilter !== 'all' && entry.actorRole !== actorFilter) return false
       if (!q) return true
       return (
-        entry.id.toLowerCase().includes(q) ||
-        entry.targetId.toLowerCase().includes(q) ||
+        getSafeTargetLabel(entry).toLowerCase().includes(q) ||
         entry.actorName.toLowerCase().includes(q) ||
         entry.summary.toLowerCase().includes(q)
       )
@@ -69,7 +83,7 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
   if (isLoading && !dataset) {
     return (
       <PageContainer>
-        <LoadingState label="Loading prototype audit history..." />
+        <LoadingState label="Loading INFRAMIND AI prototype audit history..." />
       </PageContainer>
     )
   }
@@ -77,14 +91,14 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow={`${roleLabel} Workspace`}
+        eyebrow={`INFRAMIND AI · ${roleLabel}`}
         title="Audit Logs"
         description="Chronological activity and audit trail of issues, diagnostics, repair approvals, and administrative updates."
         actions={
           <button
             type="button"
             onClick={() => void refreshDataset()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50"
+            className="ui-control inline-flex cursor-pointer items-center gap-1.5 border border-[#E2EAF3] bg-white px-3.5 text-[length:var(--font-xs)] font-medium text-[#183153] shadow-2xs hover:bg-[#F3F7FC]"
           >
             <RefreshCwIcon className="h-3.5 w-3.5" />
             <span>Refresh logs</span>
@@ -95,13 +109,20 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
       <SimulatedDataBanner context="Audit entries reflect seeded demonstration events plus actions performed in this browser session." />
 
       {error ? (
-        <ErrorBanner message={error} onRetry={() => void refreshDataset()} onDismiss={clearError} />
+        <ErrorBanner
+          message={error}
+          onRetry={() => void refreshDataset()}
+          onDismiss={clearError}
+        />
       ) : null}
 
       <Card>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <label htmlFor="audit-search" className="block text-xs font-medium text-slate-600">
+            <label
+              htmlFor="audit-search"
+              className="block text-[length:var(--font-xs)] font-medium text-[#64748B]"
+            >
               Search audit entries
             </label>
             <input
@@ -109,19 +130,22 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Target ID, actor, summary..."
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
+              placeholder="Computer, actor, summary..."
+              className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] placeholder:text-[#64748B]/70 focus:border-[#0D9EAA] focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="audit-event-filter" className="block text-xs font-medium text-slate-600">
+            <label
+              htmlFor="audit-event-filter"
+              className="block text-[length:var(--font-xs)] font-medium text-[#64748B]"
+            >
               Event type
             </label>
             <select
               id="audit-event-filter"
               value={eventFilter}
               onChange={(e) => setEventFilter(e.target.value as 'all' | AuditEventType)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
             >
               <option value="all">All event types</option>
               {Object.entries(EVENT_LABELS).map(([key, label]) => (
@@ -132,14 +156,17 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
             </select>
           </div>
           <div>
-            <label htmlFor="audit-actor-filter" className="block text-xs font-medium text-slate-600">
+            <label
+              htmlFor="audit-actor-filter"
+              className="block text-[length:var(--font-xs)] font-medium text-[#64748B]"
+            >
               Actor role
             </label>
             <select
               id="audit-actor-filter"
               value={actorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
             >
               <option value="all">All roles</option>
               <option value="Super Admin">Super Admin</option>
@@ -157,7 +184,7 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
             <CardTitle>Recorded Events</CardTitle>
             <CardDescription>Newest events appear first.</CardDescription>
           </div>
-          <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+          <span className="rounded-md bg-[#F3F7FC] px-2.5 py-1 text-[length:var(--font-2xs)] font-medium text-[#64748B]">
             {filteredLogs.length} entries
           </span>
         </CardHeader>
@@ -174,7 +201,7 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
             <div className="ui-table-wrap">
               <table className="w-full min-w-[540px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 font-semibold uppercase tracking-wider text-slate-500">
+                  <tr className="border-b border-[#E2EAF3] bg-[#F8FBFF] font-semibold uppercase tracking-wider text-[#64748B]">
                     <th scope="col" className="ui-table-th">
                       Timestamp
                     </th>
@@ -185,35 +212,35 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
                       Actor
                     </th>
                     <th scope="col" className="ui-table-th">
-                      Target
+                      Category
                     </th>
                     <th scope="col" className="ui-table-th">
                       Summary
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E2EAF3]">
                   {filteredLogs.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-slate-50/70">
-                      <td className="ui-table-td whitespace-nowrap text-[length:var(--font-xs)] text-slate-500">
+                    <tr key={entry.id} className="hover:bg-[#F3F7FC]/70">
+                      <td className="ui-table-td whitespace-nowrap text-[length:var(--font-xs)] text-[#64748B]">
                         <span className="inline-flex items-center gap-1">
-                          <ClockIcon className="h-3 w-3 text-slate-400" />
+                          <ClockIcon className="h-3 w-3 text-[#64748B]" />
                           {entry.timestamp}
                         </span>
                       </td>
                       <td className="ui-table-td whitespace-nowrap">
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[length:var(--font-xs)] font-medium text-slate-700">
+                        <span className="rounded-md bg-[#E6F7F8] px-2 py-0.5 text-[length:var(--font-2xs)] font-medium text-[#123F68]">
                           {EVENT_LABELS[entry.eventType]}
                         </span>
                       </td>
                       <td className="ui-table-td whitespace-nowrap text-[length:var(--font-xs)]">
-                        <p className="font-medium text-slate-900">{entry.actorName}</p>
-                        <p className="text-slate-500">{entry.actorRole}</p>
+                        <p className="font-medium text-[#183153]">{entry.actorName}</p>
+                        <p className="text-[#64748B]">{entry.actorRole}</p>
                       </td>
-                      <td className="ui-table-td whitespace-nowrap font-mono text-[length:var(--font-xs)] font-semibold text-blue-700">
-                        {entry.targetId}
+                      <td className="ui-table-td whitespace-nowrap text-[length:var(--font-xs)] font-medium text-[#123F68]">
+                        {getSafeTargetLabel(entry)}
                       </td>
-                      <td className="ui-table-td text-[length:var(--font-xs)] leading-5 text-slate-700">
+                      <td className="ui-table-td text-[length:var(--font-xs)] leading-5 text-[#183153]">
                         {entry.summary}
                       </td>
                     </tr>

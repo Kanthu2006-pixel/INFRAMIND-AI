@@ -3,31 +3,31 @@ import type { SuperAdminDashboardSnapshot } from '../types/superAdminDashboard'
 const SYSTEM_HEALTH_COMPONENTS = [
   {
     id: 'app-ui',
-    name: 'Application Interface',
+    name: 'Application Status',
     statusLabel: 'Active (Demo UI)',
     state: 'demo-active',
-    detail: 'Frontend shell and Super Admin overview rendering local demonstration data.',
-  },
-  {
-    id: 'backend-api',
-    name: 'Backend Connection',
-    statusLabel: 'Not Connected',
-    state: 'not-connected',
-    detail: 'Local API prototype has not been implemented or connected yet.',
-  },
-  {
-    id: 'monitoring-agent',
-    name: 'Monitoring Service',
-    statusLabel: 'Not Implemented (Demo Mode)',
-    state: 'not-connected',
-    detail: 'Live workstation telemetry agents belong to a later owner-approved phase.',
+    detail: 'INFRAMIND AI frontend interface rendering local demonstration data.',
   },
   {
     id: 'database',
-    name: 'Database Connection',
+    name: 'Database Status',
     statusLabel: 'Not Connected',
     state: 'not-connected',
-    detail: 'SQLite persistence is planned for the initial backend prototype phase.',
+    detail: 'SQLite persistence belongs to a later owner-approved backend phase.',
+  },
+  {
+    id: 'monitoring-agent',
+    name: 'Monitoring Status',
+    statusLabel: 'Demo Mode (Not Connected)',
+    state: 'not-connected',
+    detail: 'Live workstation telemetry agents are not implemented yet.',
+  },
+  {
+    id: 'backend-api',
+    name: 'Backend API',
+    statusLabel: 'Not Connected',
+    state: 'not-connected',
+    detail: 'Using local prototype mock service and browser storage.',
   },
 ] as const
 

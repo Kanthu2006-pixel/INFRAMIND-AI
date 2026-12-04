@@ -20,19 +20,19 @@ export function FacultyLabOverviewCard({
   issues,
 }: FacultyLabOverviewCardProps) {
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <CardTitle>Laboratory Computer Overview</CardTitle>
+          <CardTitle>Laboratory Overview</CardTitle>
           <CardDescription>
-            Instructional readiness summary across campus laboratories (simulated status).
+            Instructional readiness across campus computer laboratories.
           </CardDescription>
         </div>
         <Link
           to="/faculty/system-status"
-          className="text-xs font-medium text-blue-600 hover:text-blue-700"
+          className="text-[length:var(--font-xs)] font-semibold text-[#0D9EAA] hover:text-[#0A848F]"
         >
-          Inspect all computers →
+          Inspect all →
         </Link>
       </CardHeader>
 
@@ -40,25 +40,25 @@ export function FacultyLabOverviewCard({
         <div className="ui-table-wrap">
           <table className="w-full min-w-[440px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-[#E2EAF3] bg-[#F8FBFF] font-semibold uppercase tracking-wider text-[#64748B]">
                 <th scope="col" className="ui-table-th">
                   Laboratory
                 </th>
                 <th scope="col" className="ui-table-th text-right">
-                  Online
+                  Available
                 </th>
                 <th scope="col" className="ui-table-th text-right">
-                  Unavailable
+                  Offline
                 </th>
                 <th scope="col" className="ui-table-th text-right">
-                  Open Issues
+                  Issues
                 </th>
                 <th scope="col" className="ui-table-th">
-                  Class Readiness
+                  Readiness
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2EAF3]">
               {labs.map((lab) => {
                 const labComputers = computers.filter((c) => c.labId === lab.id)
                 const online = labComputers.filter((c) => c.status === 'online').length
@@ -71,39 +71,38 @@ export function FacultyLabOverviewCard({
                   unavailable === 0 && openIssues === 0
                     ? {
                         label: 'Ready for Class',
-                        className:
-                          'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80',
+                        className: 'bg-[#16A36A]/12 text-[#16A36A]',
                       }
                     : unavailable >= 2
                       ? {
                           label: 'Limited Seats',
-                          className:
-                            'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80',
+                          className: 'bg-[#F59E0B]/15 text-[#B45309]',
                         }
                       : {
                           label: 'Mostly Ready',
-                          className:
-                            'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200/80',
+                          className: 'bg-[#E6F7F8] text-[#123F68]',
                         }
 
                 return (
-                  <tr key={lab.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3.5 sm:px-5">
-                      <p className="font-medium text-slate-900">{lab.name}</p>
-                      <p className="text-xs text-slate-500">{lab.location}</p>
+                  <tr key={lab.id} className="hover:bg-[#F3F7FC]/70">
+                    <td className="ui-table-td">
+                      <p className="font-medium text-[#183153]">{lab.name}</p>
+                      <p className="text-[length:var(--font-xs)] text-[#64748B]">
+                        {lab.location}
+                      </p>
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-emerald-700">
+                    <td className="ui-table-td text-right font-semibold tabular-nums text-[#16A36A]">
                       {online}
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-slate-700">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-[#64748B]">
                       {unavailable}
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-slate-900">
+                    <td className="ui-table-td text-right font-semibold tabular-nums text-[#183153]">
                       {openIssues}
                     </td>
-                    <td className="px-4 py-3.5 sm:px-5">
+                    <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${readiness.className}`}
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[length:var(--font-2xs)] font-medium ${readiness.className}`}
                       >
                         {readiness.label}
                       </span>

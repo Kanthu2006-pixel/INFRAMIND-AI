@@ -20,20 +20,20 @@ const TONE_STYLES: Record<
   }
 > = {
   neutral: {
-    iconWrapper: 'bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100',
-    badge: 'bg-blue-50 text-blue-700',
+    iconWrapper: 'bg-[#E6F7F8] text-[#0D9EAA] ring-1 ring-inset ring-[#0D9EAA]/20',
+    badge: 'bg-[#E6F7F8] text-[#123F68]',
   },
   success: {
-    iconWrapper: 'bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100',
-    badge: 'bg-emerald-50 text-emerald-700',
+    iconWrapper: 'bg-[#16A36A]/10 text-[#16A36A] ring-1 ring-inset ring-[#16A36A]/20',
+    badge: 'bg-[#16A36A]/10 text-[#16A36A]',
   },
   warning: {
-    iconWrapper: 'bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100',
-    badge: 'bg-amber-50 text-amber-700',
+    iconWrapper: 'bg-[#F59E0B]/12 text-[#B45309] ring-1 ring-inset ring-[#F59E0B]/25',
+    badge: 'bg-[#F59E0B]/12 text-[#B45309]',
   },
   danger: {
-    iconWrapper: 'bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-100',
-    badge: 'bg-rose-50 text-rose-700',
+    iconWrapper: 'bg-[#DC4545]/10 text-[#DC4545] ring-1 ring-inset ring-[#DC4545]/20',
+    badge: 'bg-[#DC4545]/10 text-[#DC4545]',
   },
 }
 
@@ -52,28 +52,28 @@ export function StatCard({
       <CardContent>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[length:var(--font-xs)] font-medium text-slate-500">
+            <p className="text-[length:var(--font-xs)] font-medium text-[#64748B]">
               {title}
             </p>
-            <p className="mt-1.5 text-[length:var(--font-stat)] font-semibold leading-none tracking-tight tabular-nums text-slate-900">
+            <p className="mt-1.5 text-[length:var(--font-stat)] font-bold leading-none tracking-tight tabular-nums text-[#183153]">
               {value}
             </p>
           </div>
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 ${styles.iconWrapper}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${styles.iconWrapper}`}
           >
             {icon}
           </span>
         </div>
 
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EAF3] pt-2.5">
           <span
             className={`inline-flex items-center rounded-md px-2 py-0.5 text-[length:var(--font-2xs)] font-medium ${styles.badge}`}
           >
             {statusLabel}
           </span>
           {description ? (
-            <span className="text-[length:var(--font-2xs)] text-slate-500">
+            <span className="text-[length:var(--font-2xs)] text-[#64748B]">
               {description}
             </span>
           ) : null}

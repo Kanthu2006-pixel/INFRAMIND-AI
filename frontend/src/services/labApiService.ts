@@ -19,7 +19,7 @@ import type {
 } from '../types/labContract'
 
 /**
- * Contract-aligned API service boundary for Campus-Lab-AI.
+ * Contract-aligned API service boundary for INFRAMIND AI.
  *
  * Planned backend endpoints (when API-001 / API-002 / DIAG-001 / APPROVAL-001 land):
  * - GET    /api/workspace              -> getDataset()
@@ -294,7 +294,7 @@ export const mockLabApiService: LabApiService = {
       newIssue.reportedByName,
       'issue',
       id,
-      `${payload.reportedByRole} reported ${payload.priority}-priority ${payload.category} issue ${id} on ${computer.id}.`,
+      `${payload.reportedByRole} reported ${payload.priority}-priority ${payload.category} issue on ${computer.id} (${newIssue.title}).`,
     )
 
     return commit({
@@ -323,7 +323,7 @@ export const mockLabApiService: LabApiService = {
       actorName,
       'issue',
       issueId,
-      `Updated ${issueId} (${target.computerId}) status to ${status.replace('_', ' ')}.`,
+      `Updated ${target.computerId} issue ("${target.title}") status to ${status.replace('_', ' ')}.`,
     )
 
     return commit({
@@ -360,7 +360,7 @@ export const mockLabApiService: LabApiService = {
       actorName,
       'issue',
       issueId,
-      `Assigned ${issueId} (${target.computerId}) to Lab Technician ${assigneeName}.`,
+      `Assigned ${target.computerId} issue ("${target.title}") to Lab Technician ${assigneeName}.`,
     )
 
     return commit({
@@ -396,7 +396,7 @@ export const mockLabApiService: LabApiService = {
       actorName,
       'issue',
       issueId,
-      `Evaluated advisory rule-based diagnostics for ${issueId} (${diagnostic.confidence} confidence).`,
+      `Evaluated advisory rule-based diagnostics for ${target.computerId} (${diagnostic.confidence} confidence).`,
     )
 
     return commit({
@@ -449,7 +449,7 @@ export const mockLabApiService: LabApiService = {
       repairRequest.requestedByName,
       'repair_request',
       reqId,
-      `Submitted advisory repair approval request ${reqId} for ${target.id} (${target.computerId}).`,
+      `Submitted advisory repair approval request for ${target.computerId} (${target.title}).`,
     )
 
     return commit({
@@ -496,7 +496,7 @@ export const mockLabApiService: LabApiService = {
       payload.reviewedByName.trim() || 'Super Admin',
       'repair_request',
       payload.requestId,
-      `${payload.decision === 'approved' ? 'Approved' : 'Rejected'} repair request ${payload.requestId} for ${targetIssue.id} (${targetIssue.computerId}).`,
+      `${payload.decision === 'approved' ? 'Approved' : 'Rejected'} repair request for ${targetIssue.computerId} (${targetIssue.title}).`,
     )
 
     return commit({

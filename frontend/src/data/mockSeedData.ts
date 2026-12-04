@@ -402,7 +402,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
     {
       id: 'USR-101',
       name: 'A. Sharma',
-      email: 'a.sharma@campus-lab.edu',
+      email: 'a.sharma@inframind.edu',
       role: 'Super Admin',
       department: 'Central Computing & Lab Operations',
       isActive: true,
@@ -411,7 +411,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
     {
       id: 'USR-102',
       name: 'R. Nair',
-      email: 'r.nair@campus-lab.edu',
+      email: 'r.nair@inframind.edu',
       role: 'Lab Technician',
       department: 'Systems & Hardware Support',
       isActive: true,
@@ -420,7 +420,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
     {
       id: 'USR-103',
       name: 'K. Patel',
-      email: 'k.patel@campus-lab.edu',
+      email: 'k.patel@inframind.edu',
       role: 'Lab Technician',
       department: 'Engineering Labs Support',
       isActive: true,
@@ -429,7 +429,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
     {
       id: 'USR-104',
       name: 'Dr. M. Rao',
-      email: 'm.rao@campus-lab.edu',
+      email: 'm.rao@inframind.edu',
       role: 'Faculty',
       department: 'Computer Science & AI',
       isActive: true,
@@ -438,7 +438,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
     {
       id: 'USR-105',
       name: 'Prof. S. Iyer',
-      email: 's.iyer@campus-lab.edu',
+      email: 's.iyer@inframind.edu',
       role: 'Faculty',
       department: 'Software Engineering',
       isActive: true,
@@ -455,7 +455,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
       targetType: 'repair_request',
       targetId: 'REQ-204',
       summary:
-        'Submitted advisory repair approval request REQ-204 for ISS-4012 (HW108-PC-03).',
+        'Submitted advisory repair approval request for HW108-PC-03 (Ethernet link down / DHCP lease timeout).',
     },
     {
       id: 'AUD-904',
@@ -465,7 +465,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
       actorName: 'R. Nair',
       targetType: 'issue',
       targetId: 'ISS-4011',
-      summary: 'Updated ISS-4011 (CS101-PC-14) status to In Progress.',
+      summary: 'Updated CS101-PC-14 display driver issue status to In Progress.',
     },
     {
       id: 'AUD-903',
@@ -476,7 +476,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
       targetType: 'issue',
       targetId: 'ISS-4012',
       summary:
-        'Generated high-confidence advisory diagnostic findings for ISS-4012 (hardware inspection flagged).',
+        'Generated high-confidence advisory diagnostic findings for HW108-PC-03 (hardware inspection flagged).',
     },
     {
       id: 'AUD-902',
@@ -498,7 +498,7 @@ export const INITIAL_MOCK_DATASET: WorkspaceDataset = {
       targetType: 'repair_request',
       targetId: 'REQ-201',
       summary:
-        'Approved repair request REQ-201 for ISS-4008 (CS101-PC-06).',
+        'Approved advisory repair request for CS101-PC-06 (USB keyboard & mouse dock intermittent).',
     },
   ],
   settings: {

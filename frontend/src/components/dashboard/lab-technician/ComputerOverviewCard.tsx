@@ -20,99 +20,79 @@ const COMPUTER_STATUS_STYLES: Record<
 > = {
   online: {
     label: 'Online',
-    badge: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80',
-    dot: 'bg-emerald-600',
+    badge: 'bg-[#16A36A]/10 text-[#16A36A]',
+    dot: 'bg-[#16A36A]',
   },
   offline: {
     label: 'Offline',
-    badge: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/80',
-    dot: 'bg-rose-600',
+    badge: 'bg-[#DC4545]/10 text-[#DC4545]',
+    dot: 'bg-[#DC4545]',
   },
   maintenance: {
     label: 'Maintenance',
-    badge: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80',
-    dot: 'bg-amber-500',
+    badge: 'bg-[#F59E0B]/15 text-[#B45309]',
+    dot: 'bg-[#F59E0B]',
   },
 }
 
 export function ComputerOverviewCard({ groups }: ComputerOverviewCardProps) {
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle>Computer Overview</CardTitle>
+          <CardTitle>Computer Status</CardTitle>
           <CardDescription>
-            Sample workstation status grouped by campus laboratory.
+            Sample workstation state grouped by campus laboratory.
           </CardDescription>
         </div>
-        <span className="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+        <span className="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-md bg-[#F3F7FC] px-2.5 py-1 text-[length:var(--font-2xs)] font-medium text-[#64748B]">
           Demo Data · {groups.length} Labs
         </span>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-3.5">
         {groups.map((group) => (
           <div
             key={group.laboratory}
-            className="overflow-hidden rounded-lg border border-slate-200"
+            className="overflow-hidden rounded-lg border border-[#E2EAF3]"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAF3] bg-[#F8FBFF] px-3.5 py-2">
               <div>
-                <h4 className="text-xs font-semibold text-slate-900">
+                <h4 className="text-[length:var(--font-xs)] font-semibold text-[#183153]">
                   {group.laboratory}
                 </h4>
-                <p className="text-[11px] text-slate-500">{group.location}</p>
+                <p className="text-[length:var(--font-2xs)] text-[#64748B]">
+                  {group.location}
+                </p>
               </div>
-              <span className="text-xs font-medium text-slate-500">
-                {group.computers.length} Sample Units
+              <span className="text-[length:var(--font-2xs)] font-medium text-[#64748B]">
+                {group.computers.length} Units
               </span>
             </div>
 
-            <div className="ui-table-wrap">
-              <table className="w-full min-w-[420px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th scope="col" className="px-4 py-2">
-                      Computer ID
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Laboratory
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Computer Status
-                    </th>
-                    <th scope="col" className="px-4 py-2">
-                      Issue Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {group.computers.map((computer) => {
-                    const statusStyle = COMPUTER_STATUS_STYLES[computer.computerStatus]
-                    return (
-                      <tr key={computer.computerId} className="hover:bg-slate-50/70">
-                        <td className="whitespace-nowrap px-4 py-2.5 font-mono font-semibold text-slate-900">
-                          {computer.computerId}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          {computer.laboratory}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span
-                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${statusStyle.badge}`}
-                          >
-                            <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-                            {statusStyle.label}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 font-medium text-slate-700">
-                          {computer.issueStatus}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+            <div className="divide-y divide-[#E2EAF3] bg-white">
+              {group.computers.map((computer) => {
+                const statusStyle = COMPUTER_STATUS_STYLES[computer.computerStatus]
+                return (
+                  <div
+                    key={computer.computerId}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[length:var(--font-xs)]"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono font-semibold text-[#183153]">
+                        {computer.computerId}
+                      </span>
+                      <span className="text-[#64748B]">{computer.issueStatus}</span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[length:var(--font-2xs)] font-medium ${statusStyle.badge}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
+                      {statusStyle.label}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </div>
         ))}

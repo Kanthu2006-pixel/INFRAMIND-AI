@@ -42,18 +42,18 @@ const STATUS_BADGE: Record<
 > = {
   online: {
     label: 'Online',
-    className: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80',
-    dot: 'bg-emerald-600',
+    className: 'bg-[#16A36A]/10 text-[#16A36A]',
+    dot: 'bg-[#16A36A]',
   },
   offline: {
     label: 'Offline',
-    className: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/80',
-    dot: 'bg-rose-600',
+    className: 'bg-[#DC4545]/10 text-[#DC4545]',
+    dot: 'bg-[#DC4545]',
   },
   maintenance: {
     label: 'Maintenance',
-    className: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80',
-    dot: 'bg-amber-500',
+    className: 'bg-[#F59E0B]/15 text-[#B45309]',
+    dot: 'bg-[#F59E0B]',
   },
 }
 
@@ -120,7 +120,7 @@ export function SystemStatusPage({ roleId }: SystemStatusPageProps) {
   if (isLoading && !dataset) {
     return (
       <PageContainer>
-        <LoadingState label="Loading simulated laboratory workstation inventory..." />
+        <LoadingState label="Loading INFRAMIND AI laboratory workstation inventory..." />
       </PageContainer>
     )
   }
@@ -128,7 +128,7 @@ export function SystemStatusPage({ roleId }: SystemStatusPageProps) {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow={`${roleLabel} Workspace`}
+        eyebrow={`INFRAMIND AI · ${roleLabel}`}
         title="System Status"
         description="Search laboratory workstations, filter by availability, and inspect simulated computer details."
         actions={
@@ -486,17 +486,17 @@ export function SystemStatusPage({ roleId }: SystemStatusPageProps) {
                         {selectedComputerIssues.map((issue) => (
                           <li
                             key={issue.id}
-                            className="rounded-md border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs"
+                            className="rounded-md border border-[#E2EAF3] bg-[#F3F7FC] px-3 py-2 text-xs"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono font-semibold text-slate-800">
-                                {issue.id}
+                              <span className="font-semibold capitalize text-[#123F68]">
+                                {issue.priority} priority
                               </span>
-                              <span className="capitalize text-slate-600">
+                              <span className="capitalize text-[#64748B]">
                                 {issue.status.replace('_', ' ')}
                               </span>
                             </div>
-                            <p className="mt-1 text-slate-700">{issue.title}</p>
+                            <p className="mt-1 text-[#183153]">{issue.title}</p>
                           </li>
                         ))}
                       </ul>
