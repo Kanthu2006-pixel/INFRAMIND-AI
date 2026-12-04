@@ -49,29 +49,33 @@ export function StatCard({
 
   return (
     <Card>
-      <CardContent className="p-5 sm:p-5">
+      <CardContent>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-500">{title}</p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+            <p className="text-[length:var(--font-xs)] font-medium text-slate-500">
+              {title}
+            </p>
+            <p className="mt-1.5 text-[length:var(--font-stat)] font-semibold leading-none tracking-tight tabular-nums text-slate-900">
               {value}
             </p>
           </div>
           <span
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${styles.iconWrapper}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 ${styles.iconWrapper}`}
           >
             {icon}
           </span>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
           <span
-            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${styles.badge}`}
+            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[length:var(--font-2xs)] font-medium ${styles.badge}`}
           >
             {statusLabel}
           </span>
           {description ? (
-            <span className="text-xs text-slate-500">{description}</span>
+            <span className="text-[length:var(--font-2xs)] text-slate-500">
+              {description}
+            </span>
           ) : null}
         </div>
       </CardContent>

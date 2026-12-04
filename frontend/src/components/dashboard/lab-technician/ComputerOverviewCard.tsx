@@ -68,8 +68,8 @@ export function ComputerOverviewCard({ groups }: ComputerOverviewCardProps) {
               </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] border-collapse text-left text-xs">
+            <div className="ui-table-wrap">
+              <table className="w-full min-w-[420px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-100 bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     <th scope="col" className="px-4 py-2">

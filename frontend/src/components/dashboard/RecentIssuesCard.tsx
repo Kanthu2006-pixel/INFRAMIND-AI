@@ -60,27 +60,27 @@ export function RecentIssuesCard({ issues }: RecentIssuesCardProps) {
         </span>
       </CardHeader>
 
-      <CardContent className="p-0 sm:p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+      <CardContent className="p-0">
+        <div className="ui-table-wrap">
+          <table className="w-full min-w-[540px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <th scope="col" className="px-5 py-3 sm:px-6">
+              <tr className="border-b border-slate-200 bg-slate-50/70 font-semibold uppercase tracking-wider text-slate-500">
+                <th scope="col" className="ui-table-th">
                   Computer ID
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="ui-table-th">
                   Laboratory
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="ui-table-th">
                   Issue Description
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="ui-table-th">
                   Severity
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="ui-table-th">
                   Status
                 </th>
-                <th scope="col" className="px-5 py-3 sm:px-6">
+                <th scope="col" className="ui-table-th">
                   Reported
                 </th>
               </tr>
@@ -91,30 +91,30 @@ export function RecentIssuesCard({ issues }: RecentIssuesCardProps) {
                 const status = STATUS_BADGES[issue.status]
                 return (
                   <tr key={issue.id} className="hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs font-semibold text-slate-900 sm:px-6">
+                    <td className="ui-table-td whitespace-nowrap font-mono text-[length:var(--font-xs)] font-semibold text-slate-900">
                       {issue.computerId}
                     </td>
-                    <td className="px-4 py-3.5 text-xs font-medium text-slate-700">
+                    <td className="ui-table-td text-[length:var(--font-xs)] font-medium text-slate-700">
                       {issue.laboratory}
                     </td>
-                    <td className="max-w-xs px-4 py-3.5 text-slate-600">
+                    <td className="ui-table-td max-w-xs text-slate-600">
                       {issue.description}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${severity.className}`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[length:var(--font-xs)] font-medium ${severity.className}`}
                       >
                         {severity.label}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${status.className}`}
+                        className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[length:var(--font-xs)] font-medium ${status.className}`}
                       >
                         {status.label}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-xs text-slate-500 sm:px-6">
+                    <td className="ui-table-td whitespace-nowrap text-[length:var(--font-xs)] text-slate-500">
                       {issue.reportedAt}
                     </td>
                   </tr>

@@ -1,15 +1,18 @@
-# Task Tracker
+# Three-Day Prototype Task Tracker
 
-| Task ID | Description | Owner | Status | Dependencies |
-| --- | --- | --- | --- | --- |
-| INIT-001 | Initialize React, TypeScript, Vite, Tailwind, and React Router frontend foundation | Codex | Complete | None |
-| INIT-002 | Create project instructions, overview, plan, task tracker, and handoff directory | Codex | Complete | None |
-| SHELL-001 | Implement shared application shell and role-specific sidebar navigation (Phase 2 Task 001) | Antigravity | Complete | INIT-001 |
-| UI-SA-001 | Build Super Admin Dashboard (Phase 2 Task 002) | Antigravity | Complete | SHELL-001 |
-| UI-LT-001 | Build Lab Technician Dashboard (Phase 2 Task 003) | Antigravity | Complete | SHELL-001, UI-SA-001 |
-| UI-001 | Design and implement remaining role dashboard (Faculty) | Antigravity | Planned | SHELL-001, UI-SA-001, UI-LT-001, project owner approval |
-| API-001 | Propose and implement local SQLite backend prototype | Codex | Planned | UI-001, project owner approval |
-| AUTH-001 | Define and implement authentication and role access | Codex | Planned | API-001, project owner approval |
-| MON-001 | Define monitoring and troubleshooting workflows | Codex | Planned | API-001, AUTH-001, project owner approval |
-| AI-001 | Evaluate and integrate an AI provider | Codex | Planned | MON-001, project owner approval |
-| QA-001 | Verify integration and test completed workflows | Cline | Planned | Relevant implementation tasks |
+Statuses reflect this repository audit. Planned tasks are not complete until their acceptance criteria pass. Antigravity-owned frontend screens are excluded from Codex file ownership during active UI work.
+
+| Task ID | Description | Owner | Files affected | Dependencies | Acceptance criteria | Verification command | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BASE-001 | Preserve and audit existing React/Vite shell, routes, and role navigation | Codex | `frontend/src/App.tsx`, `frontend/src/config/navigation.ts`, `frontend/src/components/layout/*` (read-only) | None | Existing role routes/navigation documented; no role changes | `cd frontend; npm run build` | Complete (audited) |
+| BASE-002 | Confirm available local backend runtimes and SQLite support | Codex | None | None | Python/FastAPI and supported SQLite options verified in environment | `python --version; node --version` | Blocked: Python command unavailable |
+| CONTRACT-001 | Define API contracts for roles, labs, computers, telemetry, issues, diagnostics, approvals, users, audit, and errors | Codex | `contracts/` or backend contract module, `docs/Overview.md` | BASE-002; owner approval if runtime changes architecture | Typed request/response structures and API examples agreed before frontend integration | backend contract validation command (to be recorded with implementation) | Planned |
+| API-001 | Build minimal local SQLite API and schema with deterministic sample data | Codex | `backend/` (location/runtime pending BASE-002) | CONTRACT-001 | Clean initialization, persistence, seed data, health and core list APIs work | backend test/startup commands (to be recorded) | Planned |
+| API-002 | Implement issue reporting, assignment, lifecycle, and audit persistence | Codex | backend issue/audit modules | API-001 | Issue mutations persist and each required event appears in audit history | backend issue/audit test command | Planned |
+| DIAG-001 | Implement safe rule-based evidence diagnostics and suggested solutions | Codex | backend diagnostic module, contracts | API-001 | Confidence, evidence, insufficient evidence, and hardware inspection flag covered | backend diagnostic test command | Planned |
+| APPROVAL-001 | Implement repair request and approve/reject flow | Codex | backend approval module, contracts | API-002, DIAG-001 | No execution operation; decision/status/audit persist | backend approval test command | Planned |
+| UI-001 | Implement role-specific dashboards and core issue workflow UI against approved contracts | Antigravity | `frontend/src/pages/`, `frontend/src/components/`, `frontend/src/data/`, `frontend/src/services/`, `frontend/src/context/`, `frontend/src/types/` | CONTRACT-001; existing shell | Role navigation preserved; demo workflow and simulated status clear | `cd frontend; npm run lint; npm run build` | Complete (mock service layer ready for CONTRACT-001 / INT-001 swap) |
+| UI-RESP-001 | Audit and implement adaptive fluid CSS tokens, responsive grids, tables, and shell sizing across viewports | Antigravity | `frontend/src/index.css`, `frontend/src/components/`, `frontend/src/pages/` | UI-001 | No horizontal overflow across 360px–1920px+, readable fluid typography and proportional layouts | `cd frontend; npm run lint; npm run build` | Complete |
+| INT-001 | Connect frontend to local API and resolve integration issues | Cline | agreed frontend API integration files and backend integration fixes | CONTRACT-001, API-001, UI-001 | Issue lifecycle works end-to-end against persisted API data | `cd frontend; npm run lint; npm run build` and backend integration command | Planned |
+| QA-001 | Run frontend/backend tests, startup, API, seed, persistence, and workflow verification | Cline | test files and verification docs | API-001, API-002, DIAG-001, APPROVAL-001, INT-001 | All reported checks pass and known limits are documented | `cd frontend; npm run lint; npm run build`; backend test command | Planned |
+| REVIEW-001 | Final architecture, role, safety, sample-data, and demo review | Codex | docs and handoff notes | QA-001 | Competition demo sequence is reproducible and accurately scoped | documented final verification commands | Planned |

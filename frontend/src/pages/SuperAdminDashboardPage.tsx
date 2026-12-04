@@ -103,8 +103,8 @@ export function SuperAdminDashboardPage() {
           title="Super Admin Dashboard"
           description="Monitor registered laboratory computers, track active issues, and review campus lab readiness using local demonstration data."
           actions={
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ui-control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-[length:var(--font-xs)] font-medium text-slate-700 shadow-2xs">
                 <CalendarIcon className="h-3.5 w-3.5 text-slate-400" />
                 <span>{formatCurrentDate(lastRefreshedAt)}</span>
               </span>
@@ -112,7 +112,7 @@ export function SuperAdminDashboardPage() {
               <button
                 type="button"
                 onClick={handleRefreshDemoData}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-600 px-3.5 py-2 text-xs font-medium text-white shadow-2xs hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                className="ui-control inline-flex cursor-pointer items-center gap-1.5 border border-blue-200 bg-blue-600 px-3.5 text-[length:var(--font-xs)] font-medium text-white shadow-2xs hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               >
                 <RefreshCwIcon className="h-3.5 w-3.5" />
                 <span>Refresh demo data</span>
@@ -137,7 +137,7 @@ export function SuperAdminDashboardPage() {
       </div>
 
       {/* B. Overview statistics */}
-      <section aria-label="Overview statistics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Overview statistics" className="ui-stat-grid">
         <StatCard
           title="Total Registered Computers"
           value={stats.totalComputers}
@@ -173,7 +173,7 @@ export function SuperAdminDashboardPage() {
       </section>
 
       {/* C. Laboratory Overview & D. System Health */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div className="ui-grid grid-cols-1 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <LaboratoryOverviewCard laboratories={snapshot.laboratories} />
         </div>
@@ -186,7 +186,7 @@ export function SuperAdminDashboardPage() {
       <RecentIssuesCard issues={snapshot.recentIssues} />
 
       {/* F. Recent Activity & G. Quick Actions */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div className="ui-grid grid-cols-1 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <RecentActivityCard events={snapshot.recentActivity} />
         </div>

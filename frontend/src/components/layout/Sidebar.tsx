@@ -42,7 +42,7 @@ export function Sidebar({
     <div className="flex h-full flex-col bg-white">
       {/* Brand header */}
       <div
-        className={`flex h-16 shrink-0 items-center border-b border-slate-200 ${
+        className={`flex min-h-[var(--header-h)] shrink-0 items-center border-b border-slate-200 ${
           collapsed ? 'justify-center px-3' : 'justify-between px-4'
         }`}
       >
@@ -50,17 +50,17 @@ export function Sidebar({
           to={role.basePath}
           onClick={mobile ? onCloseMobile : undefined}
           title="Campus-Lab-AI"
-          className="flex min-w-0 items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg"
+          className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
             <BrandMarkIcon className="h-4.5 w-4.5" />
           </span>
           {!collapsed ? (
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold tracking-tight text-slate-900">
+              <span className="block truncate text-[length:var(--font-sm)] font-semibold tracking-tight text-slate-900">
                 Campus-Lab-AI
               </span>
-              <span className="block truncate text-[11px] font-medium text-slate-500">
+              <span className="block truncate text-[length:var(--font-2xs)] font-medium text-slate-500">
                 Lab Monitoring
               </span>
             </span>
@@ -82,10 +82,10 @@ export function Sidebar({
       {/* Active role context indicator */}
       {!collapsed ? (
         <div className="border-b border-slate-100 px-4 py-3">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          <p className="text-[length:var(--font-2xs)] font-medium uppercase tracking-wider text-slate-400">
             Active Role
           </p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-slate-800">
+          <p className="mt-0.5 truncate text-[length:var(--font-sm)] font-semibold text-slate-800">
             {role.label}
           </p>
         </div>
@@ -94,7 +94,7 @@ export function Sidebar({
           className="flex justify-center border-b border-slate-100 py-3"
           title={`Active Role: ${role.label}`}
         >
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-[11px] font-semibold text-slate-700">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-[length:var(--font-2xs)] font-semibold text-slate-700">
             {role.shortLabel.slice(0, 2).toUpperCase()}
           </span>
         </div>
@@ -103,10 +103,10 @@ export function Sidebar({
       {/* Role-specific navigation */}
       <nav
         aria-label={`${role.label} navigation`}
-        className="flex-1 space-y-1 overflow-y-auto px-2.5 py-4"
+        className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3.5"
       >
         {!collapsed ? (
-          <p className="mb-2 px-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          <p className="mb-2 px-2.5 text-[length:var(--font-2xs)] font-medium uppercase tracking-wider text-slate-400">
             Navigation
           </p>
         ) : null}
@@ -123,8 +123,8 @@ export function Sidebar({
               aria-label={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 [
-                  'group relative flex items-center rounded-lg text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
-                  collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2',
+                  'group relative flex min-h-[var(--control-h)] items-center rounded-lg text-[length:var(--font-sm)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
+                  collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
                   isActive
                     ? 'bg-blue-50 font-medium text-blue-700 ring-1 ring-inset ring-blue-200/80'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
@@ -178,7 +178,7 @@ export function Sidebar({
       {/* Desktop & tablet persistent sidebar */}
       <aside
         className={`hidden shrink-0 border-r border-slate-200 bg-white md:flex md:flex-col md:sticky md:top-0 md:h-screen ${
-          isCollapsed ? 'md:w-[72px]' : 'md:w-56 lg:w-64'
+          isCollapsed ? 'md:w-[var(--sidebar-collapsed-w)]' : 'md:w-[var(--sidebar-w)]'
         }`}
       >
         {renderSidebarContent(isCollapsed, false)}

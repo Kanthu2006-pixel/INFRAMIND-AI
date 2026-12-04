@@ -55,7 +55,7 @@ export function ShellSectionPage({ role, item }: ShellSectionPageProps) {
       </Card>
 
       {/* Responsive multi-column structural cards */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="ui-grid grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Role Scope &amp; Navigation</CardTitle>

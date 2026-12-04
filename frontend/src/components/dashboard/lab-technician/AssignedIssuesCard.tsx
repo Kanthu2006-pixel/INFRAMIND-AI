@@ -65,33 +65,33 @@ export function AssignedIssuesCard({ issues }: AssignedIssuesCardProps) {
         </span>
       </CardHeader>
 
-      <CardContent className="p-0 sm:p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+      <CardContent className="p-0">
+        <div className="ui-table-wrap">
+          <table className="w-full min-w-[560px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <th scope="col" className="px-4 py-3 sm:px-5">
+              <tr className="border-b border-slate-200 bg-slate-50/70 font-semibold uppercase tracking-wider text-slate-500">
+                <th scope="col" className="ui-table-th">
                   Issue ID
                 </th>
-                <th scope="col" className="px-3 py-3">
+                <th scope="col" className="ui-table-th">
                   Computer ID
                 </th>
-                <th scope="col" className="px-3 py-3">
+                <th scope="col" className="ui-table-th">
                   Laboratory
                 </th>
-                <th scope="col" className="px-3 py-3">
+                <th scope="col" className="ui-table-th">
                   Issue Description
                 </th>
-                <th scope="col" className="px-3 py-3">
+                <th scope="col" className="ui-table-th">
                   Priority
                 </th>
-                <th scope="col" className="px-3 py-3">
+                <th scope="col" className="ui-table-th">
                   Status
                 </th>
-                <th scope="col" className="px-3 py-3">
+                <th scope="col" className="ui-table-th hidden xl:table-cell">
                   Reported
                 </th>
-                <th scope="col" className="px-4 py-3 text-right sm:px-5">
+                <th scope="col" className="ui-table-th text-right">
                   Action
                 </th>
               </tr>
@@ -107,43 +107,46 @@ export function AssignedIssuesCard({ issues }: AssignedIssuesCardProps) {
                     key={issue.id}
                     className={isSelected ? 'bg-blue-50/40' : 'hover:bg-slate-50/70'}
                   >
-                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-semibold text-slate-800 sm:px-5">
+                    <td className="ui-table-td whitespace-nowrap font-mono text-[length:var(--font-xs)] font-semibold text-slate-800">
                       {issue.id}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs font-medium text-slate-900">
+                    <td className="ui-table-td whitespace-nowrap font-mono text-[length:var(--font-xs)] font-medium text-slate-900">
                       {issue.computerId}
                     </td>
-                    <td className="px-3 py-3.5 text-xs font-medium text-slate-700">
+                    <td className="ui-table-td text-[length:var(--font-xs)] font-medium text-slate-700">
                       {issue.laboratory}
                     </td>
-                    <td className="max-w-xs px-3 py-3.5 text-slate-600">
+                    <td className="ui-table-td max-w-xs text-slate-600">
                       {issue.description}
                     </td>
-                    <td className="px-3 py-3.5">
+                    <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${priority.className}`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[length:var(--font-xs)] font-medium ${priority.className}`}
                       >
                         {priority.label}
                       </span>
                     </td>
-                    <td className="px-3 py-3.5">
+                    <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${status.className}`}
+                        className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[length:var(--font-xs)] font-medium ${status.className}`}
                       >
                         {status.label}
                       </span>
+                      <span className="mt-1 block text-[length:var(--font-2xs)] text-slate-400 xl:hidden">
+                        {issue.reportedAt}
+                      </span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-500">
+                    <td className="ui-table-td hidden whitespace-nowrap text-[length:var(--font-xs)] text-slate-500 xl:table-cell">
                       {issue.reportedAt}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right sm:px-5">
+                    <td className="ui-table-td whitespace-nowrap text-right">
                       <button
                         type="button"
                         onClick={() =>
                           setSelectedIssueId(isSelected ? null : issue.id)
                         }
                         aria-expanded={isSelected}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                        className={`ui-control-sm inline-flex cursor-pointer items-center gap-1.5 border px-2.5 font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                           isSelected
                             ? 'border-blue-300 bg-blue-50 text-blue-700'
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'

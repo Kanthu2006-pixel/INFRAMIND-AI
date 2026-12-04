@@ -45,27 +45,27 @@ export function LaboratoryOverviewCard({ laboratories }: LaboratoryOverviewCardP
         </span>
       </CardHeader>
 
-      <CardContent className="p-0 sm:p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+      <CardContent className="p-0">
+        <div className="ui-table-wrap">
+          <table className="w-full min-w-[460px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <th scope="col" className="px-4 py-3 sm:px-5">
+              <tr className="border-b border-slate-200 bg-slate-50/70 font-semibold uppercase tracking-wider text-slate-500">
+                <th scope="col" className="ui-table-th">
                   Laboratory
                 </th>
-                <th scope="col" className="px-3 py-3 text-right">
+                <th scope="col" className="ui-table-th text-right">
                   Total
                 </th>
-                <th scope="col" className="px-3 py-3 text-right">
+                <th scope="col" className="ui-table-th text-right">
                   Online
                 </th>
-                <th scope="col" className="px-3 py-3 text-right">
+                <th scope="col" className="ui-table-th text-right">
                   Offline
                 </th>
-                <th scope="col" className="px-3 py-3 text-right">
+                <th scope="col" className="ui-table-th text-right">
                   Issues
                 </th>
-                <th scope="col" className="px-4 py-3 sm:px-5">
+                <th scope="col" className="ui-table-th">
                   Status
                 </th>
               </tr>
@@ -75,25 +75,25 @@ export function LaboratoryOverviewCard({ laboratories }: LaboratoryOverviewCardP
                 const status = getLabStatus(lab)
                 return (
                   <tr key={lab.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3.5 sm:px-5">
+                    <td className="ui-table-td">
                       <p className="font-medium text-slate-900">{lab.name}</p>
-                      <p className="text-xs text-slate-500">{lab.location}</p>
+                      <p className="text-[length:var(--font-xs)] text-slate-500">{lab.location}</p>
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-slate-700">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-slate-700">
                       {lab.totalComputers}
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-emerald-700">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-emerald-700">
                       {lab.onlineComputers}
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-slate-700">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-slate-700">
                       {lab.offlineComputers}
                     </td>
-                    <td className="px-3 py-3.5 text-right font-medium tabular-nums text-slate-900">
+                    <td className="ui-table-td text-right font-medium tabular-nums text-slate-900">
                       {lab.issueCount}
                     </td>
-                    <td className="px-4 py-3.5 sm:px-5">
+                    <td className="ui-table-td">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[length:var(--font-xs)] font-medium ${status.className}`}
                       >
                         {status.label}
                       </span>
