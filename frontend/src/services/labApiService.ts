@@ -1,6 +1,6 @@
 import { INITIAL_MOCK_DATASET } from '../data/mockSeedData'
 import type {
-  ApprovalAuthorityRule,
+  AppNotification,
   ApprovedRole,
   AuditEventType,
   AuditLogRecord,
@@ -9,56 +9,53 @@ import type {
   ComputerStatus,
   CreateIssuePayload,
   CreateUserPayload,
+  DemoSimulationPreset,
+  DetectionRunRecord,
   DiagnosticProcessingState,
   DiagnosticReport,
   IssueCategory,
+  IssueHistoryEntry,
   IssuePriority,
   IssueRecord,
   IssueStatus,
   LabImportRecord,
+  PhysicalInspectionRecord,
   PrototypeSettings,
   RegisterComputerPayload,
-  RepairApprovalRequest,
-  RepairDecisionPayload,
+  SoftwareDecisionPayload,
   StaffUserRecord,
-  SubmitRepairRequestPayload,
+  UpdatePhysicalInspectionPayload,
   WorkspaceDataset,
 } from '../types/labContract'
+import type { RoleId } from '../types/navigation'
+import {
+  detectAbnormalConditionsForComputer,
+  evaluateUnifiedDiagnostic,
+  findActiveDuplicateDetection,
+  formatLocalTimestamp,
+} from './monitoringDetectionEngine'
 import {
   appendNotificationsWithoutDuplicates,
   buildAiDiagnosisNotifications,
-  buildApprovalDecisionNotifications,
-  buildApprovalRequestedNotifications,
-  buildIssueReportedNotifications,
+  buildIssueDetectedOrReportedNotifications,
+  buildPhysicalInspectionNotifications,
+  buildSoftwareDecisionNotifications,
   formatCategoryLabel,
   getNotificationsForViewer,
 } from './notificationService'
-import type { RoleId } from '../types/navigation'
 
-/**
- * Contract-aligned API service boundary for INFRAMIND AI.
- *
- * Planned backend endpoints (when API-001 / API-002 / DIAG-001 / APPROVAL-001 land):
- * - GET    /api/workspace                       -> getDataset()
- * - POST   /api/computers                       -> registerComputer(payload)
- * - POST   /api/computers/bulk-import           -> bulkImportComputers(payload)
- * - POST   /api/issues                          -> createIssue(payload)
- * - PATCH  /api/issues/:id/status               -> updateIssueStatus(...)
- * - PATCH  /api/issues/:id/assign               -> assignIssue(...)
- * - POST   /api/issues/:id/diagnose             -> runRuleDiagnostic(...)
- * - PATCH  /api/issues/:id/diagnostic-state     -> updateDiagnosticState(...)
- * - POST   /api/issues/:id/repairs              -> submitRepairRequest(payload)
- * - POST   /api/repairs/:id/decision            -> decideRepairRequest(payload)
- * - PATCH  /api/computers/:id/status            -> updateComputerStatus(...)
- * - POST   /api/users                           -> createStaffUser(payload)
- * - PATCH  /api/users/:id                       -> toggleStaffUserStatus / updateStaffUserRole
- * - PATCH  /api/users/:id/assigned-lab          -> updateTechnicianLabAssignment(...)
- * - PATCH  /api/notifications/:id/read          -> markNotificationRead(...)
- * - PATCH  /api/settings                        -> updateSettings(...)
- */
 export interface LabApiService {
   getDataset(): Promise<WorkspaceDataset>
   resetDemoData(): Promise<WorkspaceDataset>
+  runMonitoringCycle(
+    triggerSource: DetectionRunRecord['triggerSource'],
+    actorName: string,
+  ): Promise<WorkspaceDataset>
+  simulateAbnormalCondition(
+    preset: DemoSimulationPreset,
+    actorName: string,
+    targetLabId?: string,
+  ): Promise<WorkspaceDataset>
   registerComputer(payload: RegisterComputerPayload): Promise<WorkspaceDataset>
   bulkImportComputers(payload: BulkImportComputersPayload): Promise<WorkspaceDataset>
   createIssue(payload: CreateIssuePayload): Promise<WorkspaceDataset>
@@ -86,8 +83,10 @@ export interface LabApiService {
     actorRole: ApprovedRole,
     actorName: string,
   ): Promise<WorkspaceDataset>
-  submitRepairRequest(payload: SubmitRepairRequestPayload): Promise<WorkspaceDataset>
-  decideRepairRequest(payload: RepairDecisionPayload): Promise<WorkspaceDataset>
+  decideSoftwareIssue(payload: SoftwareDecisionPayload): Promise<WorkspaceDataset>
+  updatePhysicalInspection(
+    payload: UpdatePhysicalInspectionPayload,
+  ): Promise<WorkspaceDataset>
   updateComputerStatus(
     computerId: string,
     status: ComputerStatus,
@@ -122,6 +121,7 @@ export interface LabApiService {
     actorName: string,
   ): Promise<WorkspaceDataset>
   markNotificationRead(notificationId: string): Promise<WorkspaceDataset>
+  markNotificationGroupRead(notificationIds: readonly string[]): Promise<WorkspaceDataset>
   markAllNotificationsRead(
     roleId: RoleId,
     displayName: string,
@@ -129,10 +129,7 @@ export interface LabApiService {
   ): Promise<WorkspaceDataset>
   updateSettings(
     partial: Partial<
-      Omit<
-        PrototypeSettings,
-        'requireSuperAdminApprovalForRepairs' | 'gmailIntegrationStatus' | 'updatedAt'
-      >
+      Omit<PrototypeSettings, 'gmailIntegrationStatus' | 'updatedAt'>
     >,
     actorRole: ApprovedRole,
     actorName: string,
@@ -143,26 +140,20 @@ export const STORAGE_KEY = 'campus_lab_ai_demo_workspace_v1'
 const IPV4_REGEX =
   /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 
-export function getApprovalAuthorityForCategory(
-  category: IssueCategory,
-): ApprovalAuthorityRule {
-  return category === 'hardware' ? 'super_admin_only' : 'technician_or_faculty'
-}
-
-export function getApprovalAuthorityLabel(category: IssueCategory): string {
-  return category === 'hardware'
-    ? 'Super Admin Only'
-    : 'Lab Technician or Faculty'
-}
+const AUTHORIZED_ROLES: readonly ApprovedRole[] = [
+  'Super Admin',
+  'Lab Technician',
+  'Faculty',
+]
 
 export function canRoleApproveIssueCategory(
   role: ApprovedRole,
   category: IssueCategory,
 ): boolean {
-  if (category === 'hardware') {
-    return role === 'Super Admin'
+  if (category === 'software') {
+    return AUTHORIZED_ROLES.includes(role)
   }
-  return role === 'Lab Technician' || role === 'Faculty'
+  return false
 }
 
 export function normalizeIssueCategory(rawCategory: string): IssueCategory {
@@ -172,17 +163,38 @@ export function normalizeIssueCategory(rawCategory: string): IssueCategory {
 }
 
 function formatNow(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+  return formatLocalTimestamp(new Date())
 }
 
 function cloneSeed(): WorkspaceDataset {
   return structuredClone(INITIAL_MOCK_DATASET)
 }
 
+function createHistoryEntry(
+  actorRole: ApprovedRole | 'System Demo' | 'Monitoring Agent',
+  actorName: string,
+  action: string,
+  details: string,
+): IssueHistoryEntry {
+  return {
+    id: `HIS-${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 90)}`,
+    timestamp: formatNow(),
+    actorRole,
+    actorName,
+    action,
+    details,
+  }
+}
+
 function migrateComputer(raw: ComputerRecord): ComputerRecord {
-  const rawAny = raw as ComputerRecord & { osName?: string }
+  const rawAny = raw as ComputerRecord & { osName?: string; registrationSource?: string }
+  const sourceStr = rawAny.registrationSource as string | undefined
+  const migratedSource: ComputerRecord['registrationSource'] =
+    sourceStr === 'csv' || sourceStr === 'xlsx'
+      ? 'xlsx'
+      : sourceStr === 'manual'
+        ? 'manual'
+        : 'seed'
   return {
     ...raw,
     seatLabel: raw.seatLabel || 'Workstation Bay',
@@ -198,7 +210,7 @@ function migrateComputer(raw: ComputerRecord): ComputerRecord {
     additionalSpecs: raw.additionalSpecs || 'Standard laboratory hardware profile',
     registeredAt: raw.registeredAt || '2026-11-15 09:00',
     registeredByName: raw.registeredByName || 'System Seed',
-    registrationSource: raw.registrationSource || 'seed',
+    registrationSource: migratedSource,
     telemetry: {
       cpuUsagePercent: raw.telemetry?.cpuUsagePercent ?? null,
       memoryUsagePercent: raw.telemetry?.memoryUsagePercent ?? null,
@@ -206,6 +218,10 @@ function migrateComputer(raw: ComputerRecord): ComputerRecord {
       networkStatus:
         raw.telemetry?.networkStatus ??
         (raw.status === 'offline' ? 'disconnected' : 'connected'),
+      serviceStatus: raw.telemetry?.serviceStatus ?? 'healthy',
+      applicationFailureCount: raw.telemetry?.applicationFailureCount ?? 0,
+      hardwareSensorWarning: raw.telemetry?.hardwareSensorWarning ?? null,
+      errorEventSummary: raw.telemetry?.errorEventSummary ?? null,
       lastHeartbeatLabel:
         raw.telemetry?.lastHeartbeatLabel ?? 'Seeded record (Simulated)',
       isSimulated: true,
@@ -241,43 +257,81 @@ function migrateDataset(parsed: Partial<WorkspaceDataset>): WorkspaceDataset {
     : cloneSeed().users
 
   const issues: readonly IssueRecord[] = Array.isArray(parsed.issues)
-    ? parsed.issues.map((issue) => {
-        const category = normalizeIssueCategory(issue.category)
-        const diagnostic: DiagnosticReport | null = issue.diagnostic
+    ? parsed.issues.map((rawIssue) => {
+        const legacy = rawIssue as IssueRecord & { status: string }
+        const category = normalizeIssueCategory(legacy.category)
+        const rawStatusStr = legacy.status as string
+        const normalizedStatus: IssueStatus =
+          rawStatusStr === 'awaiting_approval'
+            ? 'in_progress'
+            : (legacy.status as IssueStatus)
+
+        const source: IssueRecord['source'] =
+          legacy.source === 'AI_DETECTED' || legacy.source === 'USER_REPORTED'
+            ? legacy.source
+            : legacy.reportedByRole === 'Monitoring Agent'
+              ? 'AI_DETECTED'
+              : 'USER_REPORTED'
+
+        const diagnostic: DiagnosticReport | null = legacy.diagnostic
           ? {
-              ...issue.diagnostic,
+              ...legacy.diagnostic,
               processingState:
-                issue.diagnostic.processingState ??
-                (issue.repairRequest?.status === 'pending'
-                  ? 'Pending Approval'
-                  : issue.status === 'resolved'
-                    ? 'Verified'
-                    : issue.diagnostic.confidence === 'insufficient'
-                      ? 'Unavailable'
-                      : 'Completed'),
+                (legacy.diagnostic.processingState as string) === 'Pending Approval'
+                  ? 'Completed'
+                  : (legacy.diagnostic.processingState ?? 'Completed'),
               suggestedCause:
-                issue.diagnostic.suggestedCause || issue.diagnostic.summary,
-              approvalRequirement:
-                issue.diagnostic.approvalRequirement ||
-                (category === 'hardware'
-                  ? 'Requires Super Admin approval (Hardware Issue).'
-                  : 'Lab Technician or Faculty may approve (Software Issue).'),
+                legacy.diagnostic.suggestedCause || legacy.diagnostic.summary,
+              workflowSummary:
+                category === 'hardware'
+                  ? 'Physical inspection workflow (notifications routed to assigned Lab Technician and Super Admin).'
+                  : 'Direct Software Approval available to Super Admin, Lab Technician, or Faculty (one decision authorizes remediation).',
             }
           : null
 
-        const repairRequest: RepairApprovalRequest | null = issue.repairRequest
-          ? {
-              ...issue.repairRequest,
-              issueCategory: category,
-              approvalAuthority: getApprovalAuthorityForCategory(category),
-            }
-          : null
+        const softwareApproval =
+          category === 'software'
+            ? legacy.softwareApproval ?? {
+                status: normalizedStatus === 'resolved' ? 'approved' : 'pending',
+              }
+            : null
+
+        const physicalInspection: PhysicalInspectionRecord | null =
+          category === 'hardware'
+            ? legacy.physicalInspection ?? {
+                status:
+                  normalizedStatus === 'resolved'
+                    ? 'Hardware Verified Physically'
+                    : 'Not Started',
+                suspectedFault: diagnostic?.suggestedCause ?? legacy.title,
+                findings: '',
+                updatedAt: legacy.updatedAt,
+              }
+            : null
+
+        const history: readonly IssueHistoryEntry[] =
+          Array.isArray(legacy.history) && legacy.history.length > 0
+            ? legacy.history
+            : [
+                {
+                  id: `HIS-MIG-${legacy.id}`,
+                  timestamp: legacy.reportedAt,
+                  actorRole: legacy.reportedByRole,
+                  actorName: legacy.reportedByName,
+                  action: source === 'AI_DETECTED' ? 'AI Fault Detected' : 'Issue Reported',
+                  details: `${formatCategoryLabel(category)} recorded on ${legacy.computerId}.`,
+                },
+              ]
 
         return {
-          ...issue,
+          ...legacy,
+          source,
           category,
+          status: normalizedStatus,
           diagnostic,
-          repairRequest,
+          softwareApproval,
+          physicalInspection,
+          history,
         }
       })
     : cloneSeed().issues
@@ -285,11 +339,29 @@ function migrateDataset(parsed: Partial<WorkspaceDataset>): WorkspaceDataset {
   const importHistory: readonly LabImportRecord[] = Array.isArray(
     parsed.importHistory,
   )
-    ? parsed.importHistory
+    ? parsed.importHistory.map((item) => ({
+        ...item,
+        source:
+          (item.source as string) === 'csv'
+            ? 'xlsx'
+            : (item.source as LabImportRecord['source']),
+      }))
     : cloneSeed().importHistory
 
+  const detectionHistory: readonly DetectionRunRecord[] = Array.isArray(
+    parsed.detectionHistory,
+  )
+    ? parsed.detectionHistory
+    : cloneSeed().detectionHistory
+
+  const issueSourceMap = new Map(issues.map((i) => [i.id, i.source]))
   const notifications = Array.isArray(parsed.notifications)
     ? parsed.notifications
+        .filter((n) => (n.kind as string) !== 'approval_requested')
+        .map((n) => ({
+          ...n,
+          issueSource: n.issueSource ?? issueSourceMap.get(n.issueId) ?? 'AI_DETECTED',
+        }))
     : cloneSeed().notifications
 
   const auditLogs = Array.isArray(parsed.auditLogs)
@@ -299,7 +371,12 @@ function migrateDataset(parsed: Partial<WorkspaceDataset>): WorkspaceDataset {
   const settings: PrototypeSettings = {
     ...cloneSeed().settings,
     ...(parsed.settings ?? {}),
-    requireSuperAdminApprovalForRepairs: true,
+    commonIssueGroupWindowMinutes:
+      parsed.settings?.commonIssueGroupWindowMinutes ?? 120,
+    detectionThresholds: {
+      ...cloneSeed().settings.detectionThresholds,
+      ...(parsed.settings?.detectionThresholds ?? {}),
+    },
     gmailIntegrationStatus: 'pending_backend_integration',
   }
 
@@ -307,6 +384,7 @@ function migrateDataset(parsed: Partial<WorkspaceDataset>): WorkspaceDataset {
     labs,
     computers,
     importHistory,
+    detectionHistory,
     issues,
     users,
     auditLogs,
@@ -339,7 +417,7 @@ function saveStore(dataset: WorkspaceDataset): void {
 
 function createAuditEntry(
   eventType: AuditEventType,
-  actorRole: ApprovedRole | 'System Demo',
+  actorRole: ApprovedRole | 'System Demo' | 'Monitoring Agent',
   actorName: string,
   targetType: AuditLogRecord['targetType'],
   targetId: string,
@@ -358,105 +436,6 @@ function createAuditEntry(
   }
 }
 
-function evaluateRuleDiagnostic(
-  issue: IssueRecord,
-  computer: ComputerRecord | undefined,
-  requestedState?: DiagnosticProcessingState,
-): DiagnosticReport {
-  const evaluatedAt = formatNow()
-  const approvalRequirement =
-    issue.category === 'hardware'
-      ? 'Requires Super Admin approval (Hardware Issue).'
-      : 'Lab Technician or Faculty may approve (Software Issue).'
-
-  if (requestedState === 'Failed') {
-    return {
-      evaluatedAt,
-      confidence: 'insufficient',
-      processingState: 'Failed',
-      suggestedCause: 'Simulated telemetry collector timed out before log retrieval completed.',
-      approvalRequirement,
-      evidence: [
-        `Simulated diagnostic agent failed to gather full telemetry for ${issue.computerId}.`,
-        'Retry diagnostics or verify local workstation power and network connectivity.',
-      ],
-      suggestedSteps: [
-        'Re-run diagnostic simulation once workstation session stabilizes.',
-        `Perform local visual check at ${computer?.seatLabel ?? issue.labName}.`,
-      ],
-      summary: 'Simulated AI diagnostic run reported failure; manual verification needed.',
-      requiresHardwareInspection: true,
-      insufficientEvidenceReason: 'Simulated probe returned an incomplete log bundle.',
-      isAdvisoryOnly: true,
-    }
-  }
-
-  if (!computer || computer.status === 'offline' || requestedState === 'Unavailable') {
-    return {
-      evaluatedAt,
-      confidence: 'insufficient',
-      processingState: 'Unavailable',
-      suggestedCause: 'Workstation unreachable (offline state — power, NIC link, or boot fault possible).',
-      approvalRequirement,
-      evidence: [
-        `Workstation ${issue.computerId} is currently marked offline.`,
-        'Live telemetry and remote host logs are unavailable while offline.',
-      ],
-      suggestedSteps: [
-        `Perform physical inspection at ${computer?.seatLabel ?? issue.labName}.`,
-        'Verify power supply, Ethernet link LED, and local boot prompt.',
-      ],
-      summary:
-        'Insufficient remote evidence because the workstation is offline; hands-on inspection required.',
-      requiresHardwareInspection: true,
-      insufficientEvidenceReason:
-        'Offline workstation cannot provide simulated system logs.',
-      isAdvisoryOnly: true,
-    }
-  }
-
-  if (issue.category === 'hardware') {
-    return {
-      evaluatedAt,
-      confidence: 'moderate',
-      processingState: requestedState ?? 'Completed',
-      suggestedCause: 'Potential physical port, cable, thermal, or hardware component fault.',
-      approvalRequirement,
-      evidence: [
-        `Reported hardware symptom on ${computer.id} (${computer.seatLabel}).`,
-        `Hardware profile: ${computer.processor}, ${computer.ram}, ${computer.storage}.`,
-        `Simulated CPU: ${computer.telemetry.cpuUsagePercent ?? '--'}%, Memory: ${computer.telemetry.memoryUsagePercent ?? '--'}%.`,
-      ],
-      suggestedSteps: [
-        'Inspect external cables, power connectors, NIC patch leads, and cooling airflow.',
-        'Submit a Hardware Repair Approval Request for Super Admin sign-off if component work is needed.',
-      ],
-      summary: 'Physical hardware inspection recommended before any repair action.',
-      requiresHardwareInspection: true,
-      isAdvisoryOnly: true,
-    }
-  }
-
-  return {
-    evaluatedAt,
-    confidence: 'moderate',
-    processingState: requestedState ?? 'Completed',
-    suggestedCause: 'Software package mismatch, driver drift, or configuration regression.',
-    approvalRequirement,
-    evidence: [
-      `OS environment: ${computer.osName} ${computer.osVersion}.`,
-      `Simulated CPU ${computer.telemetry.cpuUsagePercent ?? '--'}%, Disk ${computer.telemetry.diskUsagePercent ?? '--'}%.`,
-    ],
-    suggestedSteps: [
-      'Check application error logs and verify lab software baseline version.',
-      'Submit a Software Repair Approval Request (Lab Technician or Faculty may approve).',
-    ],
-    summary: 'Advisory software configuration check generated from rule-based demo logic.',
-    requiresHardwareInspection: false,
-    isAdvisoryOnly: true,
-  }
-}
-
 function nextId(prefix: string, existingIds: readonly string[], start = 4020): string {
   const numericParts = existingIds
     .map((id) => Number(id.replace(`${prefix}-`, '')))
@@ -465,7 +444,7 @@ function nextId(prefix: string, existingIds: readonly string[], start = 4020): s
   return `${prefix}-${max + 1}`
 }
 
-function delay(ms = 100): Promise<void> {
+function delay(ms = 90): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
@@ -481,18 +460,301 @@ function commit(next: WorkspaceDataset): WorkspaceDataset {
   return structuredClone(next)
 }
 
+function executeMonitoringAndDetection(
+  baseStore: WorkspaceDataset,
+  triggerSource: DetectionRunRecord['triggerSource'],
+  actorName: string,
+): WorkspaceDataset {
+  const now = formatNow()
+  let workingIssues = [...baseStore.issues]
+  let workingAudits = [...baseStore.auditLogs]
+  let workingNotifications: readonly AppNotification[] = baseStore.notifications
+  let abnormalitiesFound = 0
+  let newIssuesCreated = 0
+  let duplicatesSkipped = 0
+
+  for (const computer of baseStore.computers) {
+    const ruleMatches = detectAbnormalConditionsForComputer(
+      computer,
+      baseStore.settings.detectionThresholds,
+    )
+    if (ruleMatches.length === 0) continue
+
+    abnormalitiesFound += ruleMatches.length
+
+    for (const match of ruleMatches) {
+      const existingActive = findActiveDuplicateDetection(
+        workingIssues,
+        computer.id,
+        match.ruleId,
+        match.title,
+      )
+      if (existingActive) {
+        duplicatesSkipped += 1
+        continue
+      }
+
+      const id = nextId(
+        'ISS',
+        workingIssues.map((item) => item.id),
+        4012,
+      )
+
+      const assignedTech = baseStore.users.find(
+        (u) =>
+          u.role === 'Lab Technician' &&
+          u.isActive &&
+          u.assignedLabId === computer.labId,
+      )
+
+      const diagnostic = evaluateUnifiedDiagnostic(
+        {
+          computerId: computer.id,
+          labName: computer.labName,
+          title: match.title,
+          category: match.category,
+          observedCondition: match.observedCondition,
+        },
+        computer,
+        undefined,
+        match,
+      )
+
+      const initialHistory: IssueHistoryEntry[] = [
+        createHistoryEntry(
+          'Monitoring Agent',
+          'Monitoring Agent (Demo)',
+          'AI Fault Detected',
+          `Detected rule ${match.ruleId}: ${match.observedCondition} on ${computer.id}.`,
+        ),
+        createHistoryEntry(
+          'System Demo',
+          'Diagnostic Rule Engine',
+          `AI Diagnosis ${diagnostic.processingState} (Simulated)`,
+          diagnostic.summary,
+        ),
+      ]
+
+      const newIssue: IssueRecord = {
+        id,
+        source: 'AI_DETECTED',
+        detectionRuleId: match.ruleId,
+        observedCondition: match.observedCondition,
+        detectedAt: now,
+        computerId: computer.id,
+        labId: computer.labId,
+        labName: computer.labName,
+        title: match.title,
+        description: match.description,
+        category: match.category,
+        priority: match.priority,
+        status: assignedTech ? 'assigned' : 'open',
+        reportedByRole: 'Monitoring Agent',
+        reportedByName: 'Monitoring Agent (Demo)',
+        assignedToName: assignedTech ? assignedTech.name : null,
+        reportedAt: now,
+        updatedAt: now,
+        diagnostic,
+        softwareApproval: match.category === 'software' ? { status: 'pending' } : null,
+        physicalInspection:
+          match.category === 'hardware'
+            ? {
+                status: 'Not Started',
+                suspectedFault: match.suspectedFault ?? match.suggestedCause,
+                findings: 'Awaiting technician physical inspection.',
+                updatedAt: now,
+              }
+            : null,
+        history: initialHistory,
+      }
+
+      newIssuesCreated += 1
+      workingIssues = [newIssue, ...workingIssues]
+
+      const detectAudit = createAuditEntry(
+        'ai_issue_detected',
+        'Monitoring Agent',
+        'Monitoring Agent (Demo)',
+        'issue',
+        id,
+        `AI Detection identified ${formatCategoryLabel(match.category)} on ${computer.id} (${match.title}) — Confidence: ${diagnostic.confidence}.`,
+      )
+      workingAudits = [detectAudit, ...workingAudits]
+
+      const detectNotifications = buildIssueDetectedOrReportedNotifications(
+        newIssue,
+        computer,
+        baseStore.users,
+        now,
+      )
+      workingNotifications = appendNotificationsWithoutDuplicates(
+        workingNotifications,
+        detectNotifications,
+      )
+    }
+  }
+
+  const runId = nextId(
+    'DET',
+    baseStore.detectionHistory.map((d) => d.id),
+    101,
+  )
+
+  const detectionRun: DetectionRunRecord = {
+    id: runId,
+    runAt: now,
+    triggerSource,
+    actorName,
+    computersScanned: baseStore.computers.length,
+    abnormalitiesFound,
+    newIssuesCreated,
+    duplicatesSkipped,
+    status: newIssuesCreated > 0 ? 'Completed' : 'No New Faults',
+    summary:
+      newIssuesCreated > 0
+        ? `Scanned ${baseStore.computers.length} workstations: created ${newIssuesCreated} AI_DETECTED issue(s), skipped ${duplicatesSkipped} duplicate active fault(s).`
+        : `Scanned ${baseStore.computers.length} workstations: ${abnormalitiesFound} active condition(s) already tracked (${duplicatesSkipped} duplicates prevented).`,
+  }
+
+  const cycleAudit = createAuditEntry(
+    'monitoring_cycle_run',
+    'Monitoring Agent',
+    actorName,
+    'monitoring',
+    runId,
+    detectionRun.summary,
+  )
+
+  return {
+    ...baseStore,
+    issues: workingIssues,
+    auditLogs: [cycleAudit, ...workingAudits],
+    notifications: workingNotifications,
+    detectionHistory: [detectionRun, ...baseStore.detectionHistory],
+  }
+}
+
 export const mockLabApiService: LabApiService = {
   async getDataset() {
     return structuredClone(store)
   },
 
   async resetDemoData() {
-    await delay(100)
+    await delay(80)
     return commit(cloneSeed())
   },
 
+  async runMonitoringCycle(triggerSource, actorName) {
+    await delay(130)
+    return commit(executeMonitoringAndDetection(store, triggerSource, actorName))
+  },
+
+  async simulateAbnormalCondition(preset, actorName, targetLabId) {
+    await delay(140)
+    const now = formatNow()
+    const targetLabComputers = store.computers.filter((c) =>
+      targetLabId ? c.labId === targetLabId : true,
+    )
+    const pool = targetLabComputers.length > 0 ? targetLabComputers : store.computers
+
+    let updatedComputers = [...store.computers]
+
+    if (preset === 'software_fault') {
+      const candidate =
+        pool.find(
+          (c) =>
+            c.status === 'online' &&
+            c.telemetry.memoryUsagePercent !== null &&
+            c.telemetry.memoryUsagePercent < store.settings.detectionThresholds.ramCriticalThresholdPercent,
+        ) ??
+        pool[0]
+
+      if (candidate) {
+        updatedComputers = updatedComputers.map((c) =>
+          c.id === candidate.id
+            ? {
+                ...c,
+                status: 'online',
+                telemetry: {
+                  ...c.telemetry,
+                  cpuUsagePercent: 79,
+                  memoryUsagePercent: 93,
+                  serviceStatus: 'degraded',
+                  errorEventSummary: 'Python runtime worker memory leak detected',
+                  lastHeartbeatLabel: 'Just now (Simulated fault)',
+                },
+              }
+            : c,
+        )
+      }
+    } else if (preset === 'hardware_fault') {
+      const candidate =
+        pool.find(
+          (c) =>
+            c.status === 'online' &&
+            !c.telemetry.hardwareSensorWarning,
+        ) ??
+        pool[0]
+
+      if (candidate) {
+        updatedComputers = updatedComputers.map((c) =>
+          c.id === candidate.id
+            ? {
+                ...c,
+                telemetry: {
+                  ...c.telemetry,
+                  hardwareSensorWarning: 'PSU +12V rail voltage ripple & thermal spike (Simulated)',
+                  lastHeartbeatLabel: 'Just now (Simulated sensor alert)',
+                },
+              }
+            : c,
+        )
+      }
+    } else if (preset === 'common_software_outbreak') {
+      const defaultLab =
+        targetLabId ??
+        pool.find((c) => c.labId === 'lab-cs-101')?.labId ??
+        pool[0]?.labId
+      const labUnits = updatedComputers
+        .filter((c) => c.labId === defaultLab && c.status === 'online')
+        .slice(0, 3)
+
+      const targetIds = new Set(labUnits.map((u) => u.id))
+      updatedComputers = updatedComputers.map((c) =>
+        targetIds.has(c.id)
+          ? {
+              ...c,
+              telemetry: {
+                ...c.telemetry,
+                applicationFailureCount:
+                  Math.max(
+                    store.settings.detectionThresholds.appFailureCountThreshold,
+                    4,
+                  ),
+                errorEventSummary: 'Application startup failure in lab IDE runtime',
+                lastHeartbeatLabel: `Updated ${now} (Simulated outage)`,
+              },
+            }
+          : c,
+      )
+    }
+
+    const storeWithTelemetry: WorkspaceDataset = {
+      ...store,
+      computers: updatedComputers,
+    }
+
+    return commit(
+      executeMonitoringAndDetection(
+        storeWithTelemetry,
+        'demo_fault_simulation',
+        actorName,
+      ),
+    )
+  },
+
   async registerComputer(payload: RegisterComputerPayload) {
-    await delay(100)
+    await delay(90)
     if (!payload.actorLabId) {
       throw new Error('No assigned laboratory is configured for this technician account.')
     }
@@ -557,6 +819,10 @@ export const mockLabApiService: LabApiService = {
         memoryUsagePercent: payload.status === 'offline' ? null : 35,
         diskUsagePercent: payload.status === 'offline' ? null : 42,
         networkStatus: payload.status === 'offline' ? 'disconnected' : 'connected',
+        serviceStatus: 'healthy',
+        applicationFailureCount: 0,
+        hardwareSensorWarning: null,
+        errorEventSummary: null,
         lastHeartbeatLabel: 'Registered just now (Simulated)',
         isSimulated: true,
       },
@@ -597,10 +863,10 @@ export const mockLabApiService: LabApiService = {
   },
 
   async bulkImportComputers(payload: BulkImportComputersPayload) {
-    await delay(140)
+    await delay(120)
     if (!payload.actorLabId || payload.labId !== payload.actorLabId) {
       throw new Error(
-        'Laboratory boundary enforcement: Bulk CSV import is restricted to the logged-in technician’s assigned laboratory.',
+        'Laboratory boundary enforcement: Bulk Excel (.xlsx) import is restricted to the logged-in technician’s assigned laboratory.',
       )
     }
 
@@ -640,13 +906,17 @@ export const mockLabApiService: LabApiService = {
         status: item.status,
         registeredAt: now,
         registeredByName: payload.actorName.trim() || 'Lab Technician',
-        registrationSource: 'csv',
+        registrationSource: 'xlsx',
         telemetry: {
           cpuUsagePercent: item.status === 'offline' ? null : 20,
           memoryUsagePercent: item.status === 'offline' ? null : 38,
           diskUsagePercent: item.status === 'offline' ? null : 44,
           networkStatus: item.status === 'offline' ? 'disconnected' : 'connected',
-          lastHeartbeatLabel: 'CSV imported just now (Simulated)',
+          serviceStatus: 'healthy',
+          applicationFailureCount: 0,
+          hardwareSensorWarning: null,
+          errorEventSummary: null,
+          lastHeartbeatLabel: 'XLSX imported just now (Simulated)',
           isSimulated: true,
         },
       })
@@ -660,14 +930,14 @@ export const mockLabApiService: LabApiService = {
       ),
       labId: lab.id,
       labName: lab.name,
-      source: 'csv',
+      source: 'xlsx',
       fileName: payload.fileName,
       importedByName: payload.actorName.trim() || 'Lab Technician',
       importedAt: now,
       totalRows: payload.totalRows,
       successCount: created.length,
       failedCount: rejectedCount,
-      notes: `CSV import (${payload.fileName}): ${created.length} registered, ${rejectedCount} invalid or duplicate.`,
+      notes: `Excel import (${payload.fileName}): ${created.length} registered, ${rejectedCount} invalid or duplicate.`,
     }
 
     const audit = createAuditEntry(
@@ -676,7 +946,7 @@ export const mockLabApiService: LabApiService = {
       payload.actorName.trim() || 'Lab Technician',
       'computer',
       lab.code,
-      `Bulk imported ${created.length} workstation(s) into ${lab.name} from ${payload.fileName} (${rejectedCount} skipped).`,
+      `Bulk imported ${created.length} workstation(s) into ${lab.name} from Excel workbook ${payload.fileName} (${rejectedCount} skipped).`,
     )
 
     return commit({
@@ -688,7 +958,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async createIssue(payload: CreateIssuePayload) {
-    await delay(120)
+    await delay(100)
     const computer = store.computers.find((c) => c.id === payload.computerId)
     if (!computer) {
       throw new Error(`Computer "${payload.computerId}" was not found.`)
@@ -709,8 +979,36 @@ export const mockLabApiService: LabApiService = {
         u.assignedLabId === computer.labId,
     )
 
+    const diagnostic = evaluateUnifiedDiagnostic(
+      {
+        computerId: computer.id,
+        labName: computer.labName,
+        title: payload.title.trim(),
+        category,
+        observedCondition: `Manual report by ${payload.reportedByRole}`,
+      },
+      computer,
+    )
+
+    const initialHistory: IssueHistoryEntry[] = [
+      createHistoryEntry(
+        payload.reportedByRole,
+        payload.reportedByName.trim() || payload.reportedByRole,
+        'User Reported Issue',
+        `Manually reported ${payload.priority}-priority ${formatCategoryLabel(category)} on ${computer.id}: ${payload.title.trim()}.`,
+      ),
+      createHistoryEntry(
+        'System Demo',
+        'Diagnostic Rule Engine',
+        `AI Diagnosis ${diagnostic.processingState} (Simulated)`,
+        diagnostic.summary,
+      ),
+    ]
+
     const newIssue: IssueRecord = {
       id,
+      source: 'USER_REPORTED',
+      observedCondition: `Manual observation reported by ${payload.reportedByName.trim() || payload.reportedByRole} (${payload.reportedByRole})`,
       computerId: computer.id,
       labId: computer.labId,
       labName: computer.labName,
@@ -724,8 +1022,20 @@ export const mockLabApiService: LabApiService = {
       assignedToName: assignedTech ? assignedTech.name : null,
       reportedAt: now,
       updatedAt: now,
-      diagnostic: null,
-      repairRequest: null,
+      diagnostic,
+      softwareApproval: category === 'software' ? { status: 'pending' } : null,
+      physicalInspection:
+        category === 'hardware'
+          ? {
+              status: 'Not Started',
+              suspectedFault:
+                diagnostic.suspectedFault ??
+                `Suspected hardware issue: ${payload.title.trim()}`,
+              findings: 'Awaiting technician physical inspection.',
+              updatedAt: now,
+            }
+          : null,
+      history: initialHistory,
     }
 
     const audit = createAuditEntry(
@@ -734,10 +1044,10 @@ export const mockLabApiService: LabApiService = {
       newIssue.reportedByName,
       'issue',
       id,
-      `${payload.reportedByRole} reported ${payload.priority}-priority ${formatCategoryLabel(category)} on ${computer.id} (${newIssue.title}).`,
+      `${payload.reportedByRole} manually reported (USER_REPORTED) ${payload.priority}-priority ${formatCategoryLabel(category)} on ${computer.id} (${newIssue.title}); diagnostic engine evaluated.`,
     )
 
-    const routedNotifications = buildIssueReportedNotifications(
+    const routedNotifications = buildIssueDetectedOrReportedNotifications(
       newIssue,
       computer,
       store.users,
@@ -756,15 +1066,28 @@ export const mockLabApiService: LabApiService = {
   },
 
   async updateIssueStatus(issueId, status, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     const target = store.issues.find((item) => item.id === issueId)
     if (!target) {
       throw new Error(`Issue "${issueId}" was not found.`)
     }
 
+    const now = formatNow()
+    const historyEntry = createHistoryEntry(
+      actorRole,
+      actorName,
+      'Status Updated',
+      `Updated status to ${status.replace('_', ' ')}.`,
+    )
+
     const updatedIssues = store.issues.map((item) =>
       item.id === issueId
-        ? { ...item, status, updatedAt: formatNow() }
+        ? {
+            ...item,
+            status,
+            updatedAt: now,
+            history: [...item.history, historyEntry],
+          }
         : item,
     )
 
@@ -785,14 +1108,22 @@ export const mockLabApiService: LabApiService = {
   },
 
   async assignIssue(issueId, assigneeName, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     const target = store.issues.find((item) => item.id === issueId)
     if (!target) {
       throw new Error(`Issue "${issueId}" was not found.`)
     }
 
+    const now = formatNow()
     const nextStatus: IssueStatus =
       target.status === 'open' ? 'assigned' : target.status
+
+    const historyEntry = createHistoryEntry(
+      actorRole,
+      actorName,
+      'Technician Assigned',
+      `Assigned to Lab Technician ${assigneeName}.`,
+    )
 
     const updatedIssues = store.issues.map((item) =>
       item.id === issueId
@@ -800,7 +1131,8 @@ export const mockLabApiService: LabApiService = {
             ...item,
             assignedToName: assigneeName,
             status: nextStatus,
-            updatedAt: formatNow(),
+            updatedAt: now,
+            history: [...item.history, historyEntry],
           }
         : item,
     )
@@ -822,7 +1154,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async runRuleDiagnostic(issueId, actorRole, actorName, requestedState) {
-    await delay(120)
+    await delay(100)
     const target = store.issues.find((item) => item.id === issueId)
     if (!target) {
       throw new Error(`Issue "${issueId}" was not found.`)
@@ -830,12 +1162,28 @@ export const mockLabApiService: LabApiService = {
 
     const now = formatNow()
     const computer = store.computers.find((c) => c.id === target.computerId)
-    const diagnostic = evaluateRuleDiagnostic(target, computer, requestedState)
+    const diagnostic = evaluateUnifiedDiagnostic(target, computer, requestedState)
+
+    const historyEntry = createHistoryEntry(
+      actorRole,
+      actorName,
+      `Diagnostic ${diagnostic.processingState} (Simulated)`,
+      diagnostic.summary,
+    )
 
     const updatedIssue: IssueRecord = {
       ...target,
       diagnostic,
+      physicalInspection:
+        target.category === 'hardware' && target.physicalInspection
+          ? {
+              ...target.physicalInspection,
+              suspectedFault:
+                diagnostic.suspectedFault ?? target.physicalInspection.suspectedFault,
+            }
+          : target.physicalInspection,
       updatedAt: now,
+      history: [...target.history, historyEntry],
     }
 
     const updatedIssues = store.issues.map((item) =>
@@ -871,7 +1219,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async updateDiagnosticState(issueId, nextState, actorRole, actorName) {
-    await delay(100)
+    await delay(80)
     const target = store.issues.find((item) => item.id === issueId)
     if (!target) {
       throw new Error(`Issue "${issueId}" was not found.`)
@@ -880,7 +1228,7 @@ export const mockLabApiService: LabApiService = {
     const now = formatNow()
     const computer = store.computers.find((c) => c.id === target.computerId)
     const baseDiagnostic =
-      target.diagnostic ?? evaluateRuleDiagnostic(target, computer, nextState)
+      target.diagnostic ?? evaluateUnifiedDiagnostic(target, computer, nextState)
 
     const updatedDiagnostic: DiagnosticReport = {
       ...baseDiagnostic,
@@ -889,10 +1237,18 @@ export const mockLabApiService: LabApiService = {
       isAdvisoryOnly: true,
     }
 
+    const historyEntry = createHistoryEntry(
+      actorRole,
+      actorName,
+      `Diagnostic State: ${nextState} (Sim.)`,
+      `Diagnostic processing state marked ${nextState} (simulated prototype).`,
+    )
+
     const updatedIssue: IssueRecord = {
       ...target,
       diagnostic: updatedDiagnostic,
       updatedAt: now,
+      history: [...target.history, historyEntry],
     }
 
     const updatedIssues = store.issues.map((item) =>
@@ -927,166 +1283,96 @@ export const mockLabApiService: LabApiService = {
     })
   },
 
-  async submitRepairRequest(payload: SubmitRepairRequestPayload) {
-    await delay(120)
-    const target = store.issues.find((item) => item.id === payload.issueId)
-    if (!target) {
+  async decideSoftwareIssue(payload: SoftwareDecisionPayload) {
+    await delay(100)
+    const targetIssue = store.issues.find((item) => item.id === payload.issueId)
+    if (!targetIssue) {
       throw new Error(`Issue "${payload.issueId}" was not found.`)
     }
 
-    const existingReqIds = store.issues
-      .map((i) => i.repairRequest?.id)
-      .filter((id): id is string => Boolean(id))
-
-    const reqId = nextId('REQ', existingReqIds, 205)
-    const now = formatNow()
-    const category = normalizeIssueCategory(target.category)
-    const authority = getApprovalAuthorityForCategory(category)
-
-    const repairRequest: RepairApprovalRequest = {
-      id: reqId,
-      issueId: target.id,
-      computerId: target.computerId,
-      issueCategory: category,
-      approvalAuthority: authority,
-      requestedByRole: payload.requestedByRole,
-      requestedByName: payload.requestedByName.trim() || payload.requestedByRole,
-      requestedAt: now,
-      proposedAction: payload.proposedAction.trim(),
-      estimatedImpact: payload.estimatedImpact.trim() || 'Minimal lab disruption',
-      status: 'pending',
-    }
-
-    const computer = store.computers.find((c) => c.id === target.computerId)
-    const nextDiagnostic: DiagnosticReport | null = target.diagnostic
-      ? {
-          ...target.diagnostic,
-          processingState: 'Pending Approval',
-          approvalRequirement:
-            category === 'hardware'
-              ? 'Requires Super Admin approval (Hardware Issue).'
-              : 'Lab Technician or Faculty may approve (Software Issue).',
-        }
-      : null
-
-    const updatedIssue: IssueRecord = {
-      ...target,
-      status: 'awaiting_approval',
-      diagnostic: nextDiagnostic,
-      repairRequest,
-      updatedAt: now,
-    }
-
-    const updatedIssues = store.issues.map((item) =>
-      item.id === target.id ? updatedIssue : item,
-    )
-
-    const audit = createAuditEntry(
-      'repair_requested',
-      payload.requestedByRole,
-      repairRequest.requestedByName,
-      'repair_request',
-      reqId,
-      `Submitted ${formatCategoryLabel(category)} repair approval request for ${target.computerId} (${target.title}). Authority: ${getApprovalAuthorityLabel(category)}.`,
-    )
-
-    const approvalNotifications = buildApprovalRequestedNotifications(
-      updatedIssue,
-      computer,
-      repairRequest,
-      store.users,
-      now,
-    )
-
-    return commit({
-      ...store,
-      issues: updatedIssues,
-      auditLogs: [audit, ...store.auditLogs],
-      notifications: appendNotificationsWithoutDuplicates(
-        store.notifications,
-        approvalNotifications,
-      ),
-    })
-  },
-
-  async decideRepairRequest(payload: RepairDecisionPayload) {
-    await delay(120)
-    const targetIssue = store.issues.find(
-      (item) => item.repairRequest?.id === payload.requestId,
-    )
-    if (!targetIssue || !targetIssue.repairRequest) {
-      throw new Error(`Repair request "${payload.requestId}" was not found.`)
-    }
-
     const category = normalizeIssueCategory(targetIssue.category)
+    if (category !== 'software') {
+      throw new Error(
+        'Permission denied: Hardware Issues follow a notification and physical-inspection workflow and cannot be approved or rejected.',
+      )
+    }
     if (!canRoleApproveIssueCategory(payload.actorRole, category)) {
-      const ruleText =
-        category === 'hardware'
-          ? 'Permission denied: Only Super Admin can approve or reject Hardware Issue repair requests.'
-          : 'Permission denied: Only an authorized Lab Technician or Faculty role can approve or reject Software Issue repair requests.'
-      throw new Error(ruleText)
+      throw new Error(
+        'Only an authorized role (Super Admin, Lab Technician, or Faculty) may decide Software Issues.',
+      )
+    }
+
+    const currentDecision = targetIssue.softwareApproval?.status ?? 'pending'
+    if (currentDecision !== 'pending') {
+      throw new Error(
+        `A single-role decision (${currentDecision}) has already been recorded for this Software Issue.`,
+      )
     }
 
     const now = formatNow()
+    const decidedByName = payload.decidedByName.trim() || payload.actorRole
     const computer = store.computers.find((c) => c.id === targetIssue.computerId)
+    // Approval authorizes the next repair stage without falsely marking execution/verification complete
+    const nextStatus: IssueStatus = 'in_progress'
 
-    const updatedRepairRequest: RepairApprovalRequest = {
-      ...targetIssue.repairRequest,
-      status: payload.decision,
-      reviewedByRole: payload.actorRole,
-      reviewedByName: payload.reviewedByName.trim() || payload.actorRole,
-      reviewedAt: now,
-      reviewNote: payload.reviewNote.trim() || undefined,
-    }
-
-    const updatedDiagnostic: DiagnosticReport | null = targetIssue.diagnostic
-      ? {
-          ...targetIssue.diagnostic,
-          processingState:
-            payload.decision === 'approved' ? 'Completed' : targetIssue.diagnostic.processingState,
-        }
-      : null
+    const historyEntry = createHistoryEntry(
+      payload.actorRole,
+      decidedByName,
+      payload.decision === 'approved' ? 'Software Approved' : 'Software Rejected',
+      payload.decision === 'approved'
+        ? `Approved directly by ${payload.actorRole}; ready for remediation stage${payload.decisionNote.trim() ? `: ${payload.decisionNote.trim()}` : '.'}`
+        : `Rejected by ${payload.actorRole}; preserved for further investigation (not resolved)${payload.decisionNote.trim() ? `: ${payload.decisionNote.trim()}` : '.'}`,
+    )
 
     const updatedIssue: IssueRecord = {
       ...targetIssue,
-      status: 'in_progress',
+      status: nextStatus,
       updatedAt: now,
-      diagnostic: updatedDiagnostic,
-      repairRequest: updatedRepairRequest,
+      softwareApproval: {
+        status: payload.decision,
+        decidedByRole: payload.actorRole,
+        decidedByName,
+        decidedAt: now,
+        decisionNote: payload.decisionNote.trim() || undefined,
+        nextActionLabel:
+          payload.decision === 'approved'
+            ? 'Authorized for remediation — execute and verify before marking Resolved'
+            : 'Preserved for further diagnostic investigation',
+      },
+      history: [...targetIssue.history, historyEntry],
     }
 
     const updatedIssues = store.issues.map((item) =>
       item.id === targetIssue.id ? updatedIssue : item,
     )
 
-    const updatedExistingNotifications = store.notifications.map((note) =>
-      note.issueId === targetIssue.id && note.kind === 'approval_requested'
+    const updatedNotifications = store.notifications.map((note) =>
+      note.issueId === targetIssue.id
         ? {
             ...note,
-            approvalStatus: payload.decision,
-            approvalDecisionBy: `${updatedRepairRequest.reviewedByName} (${payload.actorRole})`,
+            softwareApprovalStatus: payload.decision,
+            decidedByLabel: `${decidedByName} (${payload.actorRole})`,
           }
         : note,
     )
 
-    const decisionNotifications = buildApprovalDecisionNotifications(
+    const decisionNotifications = buildSoftwareDecisionNotifications(
       updatedIssue,
       computer,
-      updatedRepairRequest,
       payload.decision,
       payload.actorRole,
-      updatedRepairRequest.reviewedByName ?? payload.actorRole,
+      decidedByName,
       store.users,
       now,
     )
 
     const audit = createAuditEntry(
-      payload.decision === 'approved' ? 'repair_approved' : 'repair_rejected',
+      payload.decision === 'approved' ? 'software_approved' : 'software_rejected',
       payload.actorRole,
-      updatedRepairRequest.reviewedByName ?? payload.actorRole,
-      'repair_request',
-      payload.requestId,
-      `${payload.actorRole} (${updatedRepairRequest.reviewedByName}) ${payload.decision} ${formatCategoryLabel(category)} repair request for ${targetIssue.computerId} (${targetIssue.title}). Authority: ${getApprovalAuthorityLabel(category)}.`,
+      decidedByName,
+      'issue',
+      targetIssue.id,
+      `${payload.actorRole} (${decidedByName}) ${payload.decision} Software Issue on ${targetIssue.computerId} ("${targetIssue.title}").${payload.decision === 'rejected' ? ' Preserved for investigation (not resolved).' : ' Authorized next repair workflow stage.'}`,
     )
 
     return commit({
@@ -1094,14 +1380,102 @@ export const mockLabApiService: LabApiService = {
       issues: updatedIssues,
       auditLogs: [audit, ...store.auditLogs],
       notifications: appendNotificationsWithoutDuplicates(
-        updatedExistingNotifications,
+        updatedNotifications,
         decisionNotifications,
       ),
     })
   },
 
-  async updateComputerStatus(computerId, status, actorRole, actorName) {
+  async updatePhysicalInspection(payload: UpdatePhysicalInspectionPayload) {
     await delay(100)
+    const targetIssue = store.issues.find((item) => item.id === payload.issueId)
+    if (!targetIssue) {
+      throw new Error(`Issue "${payload.issueId}" was not found.`)
+    }
+    if (normalizeIssueCategory(targetIssue.category) !== 'hardware') {
+      throw new Error('Physical inspection updates apply only to Hardware Issues.')
+    }
+
+    const now = formatNow()
+    const computer = store.computers.find((c) => c.id === targetIssue.computerId)
+    const actorName = payload.actorName.trim() || payload.actorRole
+
+    const nextInspection: PhysicalInspectionRecord = {
+      status: payload.inspectionStatus,
+      suspectedFault:
+        targetIssue.physicalInspection?.suspectedFault ??
+        targetIssue.diagnostic?.suspectedFault ??
+        targetIssue.title,
+      findings: payload.findings.trim(),
+      inspectedByRole: payload.actorRole,
+      inspectedByName: actorName,
+      updatedAt: now,
+    }
+
+    const nextIssueStatus: IssueStatus =
+      payload.inspectionStatus === 'Hardware Verified Physically'
+        ? 'resolved'
+        : targetIssue.status === 'open' || targetIssue.status === 'assigned'
+          ? 'in_progress'
+          : targetIssue.status
+
+    const historyEntry = createHistoryEntry(
+      payload.actorRole,
+      actorName,
+      `Physical Inspection: ${payload.inspectionStatus}`,
+      payload.findings.trim() || `Physical inspection updated to ${payload.inspectionStatus}.`,
+    )
+
+    const updatedIssue: IssueRecord = {
+      ...targetIssue,
+      status: nextIssueStatus,
+      physicalInspection: nextInspection,
+      updatedAt: now,
+      history: [...targetIssue.history, historyEntry],
+    }
+
+    const updatedIssues = store.issues.map((item) =>
+      item.id === targetIssue.id ? updatedIssue : item,
+    )
+
+    const updatedNotifications = store.notifications.map((note) =>
+      note.issueId === targetIssue.id
+        ? { ...note, physicalInspectionStatus: payload.inspectionStatus }
+        : note,
+    )
+
+    const inspectionNotifications = buildPhysicalInspectionNotifications(
+      updatedIssue,
+      computer,
+      payload.inspectionStatus,
+      payload.actorRole,
+      actorName,
+      store.users,
+      now,
+    )
+
+    const audit = createAuditEntry(
+      'physical_inspection_updated',
+      payload.actorRole,
+      actorName,
+      'issue',
+      targetIssue.id,
+      `${payload.actorRole} (${actorName}) updated physical inspection on ${targetIssue.computerId} Hardware Issue to "${payload.inspectionStatus}".`,
+    )
+
+    return commit({
+      ...store,
+      issues: updatedIssues,
+      auditLogs: [audit, ...store.auditLogs],
+      notifications: appendNotificationsWithoutDuplicates(
+        updatedNotifications,
+        inspectionNotifications,
+      ),
+    })
+  },
+
+  async updateComputerStatus(computerId, status, actorRole, actorName) {
+    await delay(80)
     const target = store.computers.find((c) => c.id === computerId)
     if (!target) {
       throw new Error(`Computer "${computerId}" was not found.`)
@@ -1139,7 +1513,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async createStaffUser(payload: CreateUserPayload, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     const id = nextId(
       'USR',
       store.users.map((u) => u.id),
@@ -1238,7 +1612,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async toggleStaffUserStatus(userId, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     const target = store.users.find((u) => u.id === userId)
     if (!target) {
       throw new Error(`User "${userId}" was not found.`)
@@ -1266,7 +1640,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async updateStaffUserRole(userId, role, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     const target = store.users.find((u) => u.id === userId)
     if (!target) {
       throw new Error(`User "${userId}" was not found.`)
@@ -1298,7 +1672,7 @@ export const mockLabApiService: LabApiService = {
   },
 
   async updateTechnicianLabAssignment(userId, assignedLabId, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     if (actorRole !== 'Super Admin') {
       throw new Error(
         'Only Super Admin may modify Lab Technician laboratory assignments.',
@@ -1348,6 +1722,17 @@ export const mockLabApiService: LabApiService = {
     })
   },
 
+  async markNotificationGroupRead(notificationIds) {
+    const idSet = new Set(notificationIds)
+    const updatedNotifications = store.notifications.map((note) =>
+      idSet.has(note.id) ? { ...note, isRead: true } : note,
+    )
+    return commit({
+      ...store,
+      notifications: updatedNotifications,
+    })
+  },
+
   async markAllNotificationsRead(roleId, displayName, assignedLabId) {
     const viewerIds = new Set(
       getNotificationsForViewer(
@@ -1368,11 +1753,14 @@ export const mockLabApiService: LabApiService = {
   },
 
   async updateSettings(partial, actorRole, actorName) {
-    await delay(100)
+    await delay(90)
     const nextSettings: PrototypeSettings = {
       ...store.settings,
       ...partial,
-      requireSuperAdminApprovalForRepairs: true,
+      detectionThresholds: {
+        ...store.settings.detectionThresholds,
+        ...(partial.detectionThresholds ?? {}),
+      },
       gmailIntegrationStatus: 'pending_backend_integration',
       updatedAt: formatNow(),
     }
@@ -1383,7 +1771,7 @@ export const mockLabApiService: LabApiService = {
       actorName,
       'settings',
       'workspace-settings',
-      `${actorRole} updated workspace prototype preferences.`,
+      `${actorRole} updated workspace monitoring thresholds and preferences.`,
     )
 
     return commit({

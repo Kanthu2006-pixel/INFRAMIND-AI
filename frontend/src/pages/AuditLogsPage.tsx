@@ -29,14 +29,16 @@ const ROLE_LABELS: Record<Exclude<RoleId, 'faculty'>, ApprovedRole> = {
 }
 
 const EVENT_LABELS: Record<AuditEventType, string> = {
-  issue_reported: 'Issue Reported',
+  monitoring_cycle_run: 'Monitoring Scan',
+  ai_issue_detected: 'AI Fault Detected',
+  issue_reported: 'User Reported',
   issue_assigned: 'Issue Assigned',
   issue_status_updated: 'Status Updated',
   diagnostic_evaluated: 'Diagnostic Evaluated',
   diagnostic_state_updated: 'Diagnostic State Updated',
-  repair_requested: 'Repair Requested',
-  repair_approved: 'Repair Approved',
-  repair_rejected: 'Repair Rejected',
+  software_approved: 'Software Approved',
+  software_rejected: 'Software Rejected',
+  physical_inspection_updated: 'Physical Inspection',
   computer_registered: 'Computer Registered',
   computers_bulk_imported: 'Computers Bulk Imported',
   computer_status_updated: 'Computer Updated',
@@ -47,10 +49,10 @@ const EVENT_LABELS: Record<AuditEventType, string> = {
 
 function getSafeTargetLabel(entry: AuditLogRecord): string {
   switch (entry.targetType) {
+    case 'monitoring':
+      return 'AI Monitoring Cycle'
     case 'issue':
       return 'Workstation Issue'
-    case 'repair_request':
-      return 'Repair Approval'
     case 'computer':
       return entry.targetId
     case 'user':
@@ -96,7 +98,7 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
       <SectionHeader
         eyebrow={`INFRAMIND AI · ${roleLabel}`}
         title="Audit Logs"
-        description="Chronological activity and audit trail of issues, diagnostics, repair approvals, and administrative updates."
+        description="Chronological activity and audit trail of issues, diagnostics, software decisions, physical inspections, and system updates."
         actions={
           <button
             type="button"
@@ -172,6 +174,7 @@ export function AuditLogsPage({ roleId }: AuditLogsPageProps) {
               className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
             >
               <option value="all">All roles</option>
+              <option value="Monitoring Agent">Monitoring Agent</option>
               <option value="Super Admin">Super Admin</option>
               <option value="Lab Technician">Lab Technician</option>
               <option value="Faculty">Faculty</option>

@@ -8,7 +8,6 @@ export type IssueStatus =
   | 'open'
   | 'assigned'
   | 'in_progress'
-  | 'awaiting_approval'
   | 'resolved'
 
 /**
@@ -16,10 +15,15 @@ export type IssueStatus =
  */
 export type IssueCategory = 'hardware' | 'software'
 
+/**
+ * Separates autonomously detected issues from supplementary manual user reports.
+ */
+export type IssueSource = 'AI_DETECTED' | 'USER_REPORTED'
+
 export type DiagnosticConfidence = 'high' | 'moderate' | 'insufficient'
 
 /**
- * Honest prototype diagnostic execution and approval states.
+ * Honest prototype diagnostic execution states.
  */
 export type DiagnosticProcessingState =
   | 'Queued'
@@ -27,23 +31,32 @@ export type DiagnosticProcessingState =
   | 'Completed'
   | 'Failed'
   | 'Unavailable'
-  | 'Pending Approval'
   | 'Executing'
   | 'Verified'
 
-export type RepairApprovalStatus = 'pending' | 'approved' | 'rejected'
+export type SoftwareApprovalStatus = 'pending' | 'approved' | 'rejected'
 
-export type ApprovalAuthorityRule = 'super_admin_only' | 'technician_or_faculty'
+export type PhysicalInspectionStatus =
+  | 'Not Started'
+  | 'Inspection Scheduled'
+  | 'In Progress'
+  | 'Physical Fault Confirmed'
+  | 'Hardware Verified Physically'
+  | 'Parts Replacement Needed'
+
+export type ServiceHealthStatus = 'healthy' | 'degraded' | 'crashed'
 
 export type AuditEventType =
+  | 'monitoring_cycle_run'
+  | 'ai_issue_detected'
   | 'issue_reported'
   | 'issue_assigned'
   | 'issue_status_updated'
   | 'diagnostic_evaluated'
   | 'diagnostic_state_updated'
-  | 'repair_requested'
-  | 'repair_approved'
-  | 'repair_rejected'
+  | 'software_approved'
+  | 'software_rejected'
+  | 'physical_inspection_updated'
   | 'computer_registered'
   | 'computers_bulk_imported'
   | 'computer_status_updated'
@@ -64,6 +77,10 @@ export interface SimulatedTelemetry {
   memoryUsagePercent: number | null
   diskUsagePercent: number | null
   networkStatus: 'connected' | 'disconnected' | 'degraded'
+  serviceStatus: ServiceHealthStatus
+  applicationFailureCount: number
+  hardwareSensorWarning: string | null
+  errorEventSummary: string | null
   lastHeartbeatLabel: string
   isSimulated: true
 }
@@ -84,7 +101,7 @@ export interface ComputerRecord {
   status: ComputerStatus
   registeredAt: string
   registeredByName: string
-  registrationSource: 'seed' | 'manual' | 'csv'
+  registrationSource: 'seed' | 'manual' | 'xlsx'
   telemetry: SimulatedTelemetry
 }
 
@@ -92,7 +109,7 @@ export interface LabImportRecord {
   id: string
   labId: string
   labName: string
-  source: 'seed' | 'manual' | 'csv'
+  source: 'seed' | 'manual' | 'xlsx'
   fileName?: string
   importedByName: string
   importedAt: string
@@ -102,40 +119,68 @@ export interface LabImportRecord {
   notes: string
 }
 
+export interface DetectionRunRecord {
+  id: string
+  runAt: string
+  triggerSource: 'initial_baseline' | 'manual_scan' | 'demo_fault_simulation'
+  actorName: string
+  computersScanned: number
+  abnormalitiesFound: number
+  newIssuesCreated: number
+  duplicatesSkipped: number
+  status: 'Completed' | 'No New Faults'
+  summary: string
+}
+
 export interface DiagnosticReport {
   evaluatedAt: string
   confidence: DiagnosticConfidence
   processingState: DiagnosticProcessingState
   suggestedCause: string
-  approvalRequirement: string
+  suspectedFault?: string
+  workflowSummary: string
   evidence: readonly string[]
   suggestedSteps: readonly string[]
   summary: string
   requiresHardwareInspection: boolean
   insufficientEvidenceReason?: string
+  uncertaintyNote?: string
   isAdvisoryOnly: true
 }
 
-export interface RepairApprovalRequest {
+export interface SoftwareApprovalRecord {
+  status: SoftwareApprovalStatus
+  decidedByRole?: ApprovedRole
+  decidedByName?: string
+  decidedAt?: string
+  decisionNote?: string
+  nextActionLabel?: string
+}
+
+export interface PhysicalInspectionRecord {
+  status: PhysicalInspectionStatus
+  suspectedFault: string
+  findings: string
+  inspectedByRole?: ApprovedRole
+  inspectedByName?: string
+  updatedAt: string
+}
+
+export interface IssueHistoryEntry {
   id: string
-  issueId: string
-  computerId: string
-  issueCategory: IssueCategory
-  approvalAuthority: ApprovalAuthorityRule
-  requestedByRole: ApprovedRole
-  requestedByName: string
-  requestedAt: string
-  proposedAction: string
-  estimatedImpact: string
-  status: RepairApprovalStatus
-  reviewedByRole?: ApprovedRole
-  reviewedByName?: string
-  reviewedAt?: string
-  reviewNote?: string
+  timestamp: string
+  actorRole: ApprovedRole | 'System Demo' | 'Monitoring Agent'
+  actorName: string
+  action: string
+  details: string
 }
 
 export interface IssueRecord {
   id: string
+  source: IssueSource
+  detectionRuleId?: string
+  observedCondition?: string
+  detectedAt?: string
   computerId: string
   labId: string
   labName: string
@@ -144,13 +189,17 @@ export interface IssueRecord {
   category: IssueCategory
   priority: IssuePriority
   status: IssueStatus
-  reportedByRole: ApprovedRole
+  reportedByRole: ApprovedRole | 'Monitoring Agent'
   reportedByName: string
   assignedToName: string | null
   reportedAt: string
   updatedAt: string
   diagnostic: DiagnosticReport | null
-  repairRequest: RepairApprovalRequest | null
+  /** Present only for Software Issues (all 3 roles have direct Approve/Reject authority). */
+  softwareApproval: SoftwareApprovalRecord | null
+  /** Present only for Hardware Issues (notification + physical inspection workflow). */
+  physicalInspection: PhysicalInspectionRecord | null
+  history: readonly IssueHistoryEntry[]
 }
 
 export interface StaffUserRecord {
@@ -169,18 +218,19 @@ export interface AuditLogRecord {
   id: string
   timestamp: string
   eventType: AuditEventType
-  actorRole: ApprovedRole | 'System Demo'
+  actorRole: ApprovedRole | 'System Demo' | 'Monitoring Agent'
   actorName: string
-  targetType: 'issue' | 'computer' | 'repair_request' | 'user' | 'settings'
+  targetType: 'issue' | 'computer' | 'user' | 'settings' | 'monitoring'
   targetId: string
   summary: string
 }
 
 export type NotificationKind =
+  | 'ai_fault_detected'
   | 'issue_reported'
   | 'ai_diagnosis'
-  | 'approval_requested'
-  | 'approval_decision'
+  | 'software_approval_decision'
+  | 'hardware_inspection_updated'
 
 export interface AppNotification {
   id: string
@@ -193,32 +243,42 @@ export interface AppNotification {
   labId: string
   labName: string
   issueId: string
+  issueSource: IssueSource
   computerId: string
   computerHostname: string
   issueCategory: IssueCategory
   problemSummary: string
   priority: IssuePriority
   reporterName: string
-  reporterRole: ApprovedRole
+  reporterRole: ApprovedRole | 'Monitoring Agent'
   reportedAt: string
   diagnosticState?: DiagnosticProcessingState
   diagnosticResult?: string
   suggestedCause?: string
   suggestedSolution?: string
-  approvalRequirement?: string
-  approvalStatus?: RepairApprovalStatus
-  approvalDecisionBy?: string
+  workflowSummary?: string
+  softwareApprovalStatus?: SoftwareApprovalStatus
+  decidedByLabel?: string
+  physicalInspectionStatus?: PhysicalInspectionStatus
   createdAt: string
   isRead: boolean
   /** Email delivery (Gmail) is pending backend/email-service integration. */
   emailDeliveryStatus: 'pending_backend_integration'
 }
 
+export interface DetectionThresholds {
+  cpuHighThresholdPercent: number
+  ramCriticalThresholdPercent: number
+  diskCriticalThresholdPercent: number
+  appFailureCountThreshold: number
+}
+
 export interface PrototypeSettings {
   simulatedPollingIntervalSeconds: number
   offlineAlertThresholdCount: number
   highSeverityBannerEnabled: boolean
-  requireSuperAdminApprovalForRepairs: true
+  commonIssueGroupWindowMinutes: number
+  detectionThresholds: DetectionThresholds
   compactTablesByDefault: boolean
   /** Backend email / Gmail notification transport is not active in frontend-only mode. */
   gmailIntegrationStatus: 'pending_backend_integration'
@@ -265,20 +325,20 @@ export interface BulkImportComputersPayload {
   >[]
 }
 
-export interface SubmitRepairRequestPayload {
+export interface SoftwareDecisionPayload {
   issueId: string
-  proposedAction: string
-  estimatedImpact: string
-  requestedByRole: ApprovedRole
-  requestedByName: string
+  decision: 'approved' | 'rejected'
+  decisionNote: string
+  actorRole: ApprovedRole
+  decidedByName: string
 }
 
-export interface RepairDecisionPayload {
-  requestId: string
-  decision: 'approved' | 'rejected'
-  reviewNote: string
+export interface UpdatePhysicalInspectionPayload {
+  issueId: string
+  inspectionStatus: PhysicalInspectionStatus
+  findings: string
   actorRole: ApprovedRole
-  reviewedByName: string
+  actorName: string
 }
 
 export interface CreateUserPayload {
@@ -289,10 +349,13 @@ export interface CreateUserPayload {
   assignedLabId?: string
 }
 
+export type DemoSimulationPreset = 'software_fault' | 'hardware_fault' | 'common_software_outbreak'
+
 export interface WorkspaceDataset {
   labs: readonly LaboratoryRecord[]
   computers: readonly ComputerRecord[]
   importHistory: readonly LabImportRecord[]
+  detectionHistory: readonly DetectionRunRecord[]
   issues: readonly IssueRecord[]
   users: readonly StaffUserRecord[]
   auditLogs: readonly AuditLogRecord[]

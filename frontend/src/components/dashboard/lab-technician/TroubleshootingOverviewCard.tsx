@@ -28,9 +28,9 @@ export function TroubleshootingOverviewCard({
     <Card className="h-full">
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle>Pending Repair Approvals</CardTitle>
+          <CardTitle>Troubleshooting &amp; Inspection Cases</CardTitle>
           <CardDescription>
-            Advisory repair proposals and approval status (no live repair execution).
+            Advisory software decisions and hardware inspection tracking (no remote repair execution).
           </CardDescription>
         </div>
         <span className="inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#F3F7FC] px-2.5 py-1 text-[length:var(--font-2xs)] font-medium text-[#64748B]">

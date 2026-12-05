@@ -36,12 +36,6 @@ const PROGRESS_STAGES: readonly {
     badgeClass: 'bg-[#E6F7F8] text-[#0D9EAA]',
   },
   {
-    status: 'awaiting_approval',
-    label: 'Awaiting Approval',
-    barClass: 'bg-[#F59E0B]',
-    badgeClass: 'bg-[#F59E0B]/15 text-[#B45309]',
-  },
-  {
     status: 'resolved',
     label: 'Resolved',
     barClass: 'bg-[#16A36A]',
@@ -51,13 +45,15 @@ const PROGRESS_STAGES: readonly {
 
 export function FacultyIssueProgressCard({ issues }: FacultyIssueProgressCardProps) {
   const total = issues.length
+  const aiCount = issues.filter((i) => i.source === 'AI_DETECTED').length
+  const userCount = issues.filter((i) => i.source === 'USER_REPORTED').length
 
   return (
     <Card className="h-full">
       <CardHeader>
         <CardTitle>Issue Progress</CardTitle>
         <CardDescription>
-          Current lifecycle breakdown of Faculty-reported issues.
+          Lifecycle breakdown ({aiCount} AI Detected · {userCount} User Reported).
         </CardDescription>
       </CardHeader>
 

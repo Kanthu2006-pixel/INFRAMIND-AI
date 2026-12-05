@@ -26,10 +26,10 @@ import { useAuth } from '../context/useAuth'
 import { useLabData } from '../context/useLabData'
 import type { ComputerRecord, ComputerStatus } from '../types/labContract'
 import {
-  WORKSTATION_CSV_TEMPLATE,
-  validateCsvComputerImport,
-  type CsvImportPreview,
-} from '../utils/csvComputerImport'
+  buildWorkstationXlsxTemplateBuffer,
+  validateXlsxComputerImport,
+  type XlsxImportPreview,
+} from '../utils/xlsxComputerImport'
 import {
   findLaboratoryById,
   resolveTechnicianAssignedLabId,
@@ -83,7 +83,7 @@ export function LabSystemsPage() {
   )
   const assignedLab = findLaboratoryById(assignedLabId, labs)
 
-  const [registrationMode, setRegistrationMode] = useState<'single' | 'csv'>('single')
+  const [registrationMode, setRegistrationMode] = useState<'single' | 'xlsx'>('single')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | ComputerStatus>('all')
   const [selectedComputerId, setSelectedComputerId] = useState<string | null>(null)
@@ -103,9 +103,9 @@ export function LabSystemsPage() {
   const [seatLabel, setSeatLabel] = useState('')
   const [computerStatus, setComputerStatus] = useState<ComputerStatus>('online')
 
-  // CSV bulk upload state
+  // Excel (.xlsx) bulk upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [csvPreview, setCsvPreview] = useState<CsvImportPreview | null>(null)
+  const [xlsxPreview, setXlsxPreview] = useState<XlsxImportPreview | null>(null)
   const [importSummary, setImportSummary] = useState<{
     fileName: string
     successCount: number
@@ -194,42 +194,54 @@ export function LabSystemsPage() {
     }
   }
 
-  const handleDownloadTemplate = () => {
-    const blob = new Blob([WORKSTATION_CSV_TEMPLATE], {
-      type: 'text/csv;charset=utf-8;',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'inframind-lab-systems-template.csv'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+  const handleDownloadTemplate = async () => {
+    try {
+      const buffer = await buildWorkstationXlsxTemplateBuffer(
+        assignedLab?.code ?? 'LAB',
+      )
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'inframind-lab-systems-template.xlsx'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    } catch {
+      setLocalError('Unable to generate Excel (.xlsx) template.')
+    }
   }
 
-  const handleCsvFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleXlsxFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     setLocalError(null)
     setImportSummary(null)
     const file = event.target.files?.[0]
     if (!file || !assignedLabId || !dataset) return
 
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      setLocalError('Unsupported file format. Please upload an Excel .xlsx workbook.')
+      return
+    }
+
     try {
-      const text = await file.text()
-      const preview = validateCsvComputerImport(
+      const buffer = await file.arrayBuffer()
+      const preview = await validateXlsxComputerImport(
         file.name,
-        text,
+        buffer,
         assignedLabId,
         dataset.computers,
       )
-      setCsvPreview(preview)
+      setXlsxPreview(preview)
     } catch {
-      setLocalError('Unable to read the selected CSV file.')
+      setLocalError('Unable to read the selected Excel (.xlsx) workbook.')
     }
   }
 
-  const handleConfirmCsvImport = async () => {
-    if (!csvPreview || !assignedLabId || csvPreview.validRows.length === 0) {
+  const handleConfirmXlsxImport = async () => {
+    if (!xlsxPreview || !assignedLabId || xlsxPreview.validRows.length === 0) {
       return
     }
     setLocalError(null)
@@ -238,22 +250,22 @@ export function LabSystemsPage() {
       labId: assignedLabId,
       actorLabId: assignedLabId,
       actorName,
-      fileName: csvPreview.fileName,
-      totalRows: csvPreview.rows.length,
-      failedCount: csvPreview.invalidCount,
-      computers: csvPreview.validRows,
+      fileName: xlsxPreview.fileName,
+      totalRows: xlsxPreview.rows.length,
+      failedCount: xlsxPreview.invalidCount,
+      computers: xlsxPreview.validRows,
     })
 
     if (ok) {
       setImportSummary({
-        fileName: csvPreview.fileName,
-        successCount: csvPreview.validRows.length,
-        failedCount: csvPreview.invalidCount,
+        fileName: xlsxPreview.fileName,
+        successCount: xlsxPreview.validRows.length,
+        failedCount: xlsxPreview.invalidCount,
       })
       setNotice(
-        `CSV import finished: ${csvPreview.validRows.length} computer(s) added to ${assignedLab?.code ?? assignedLabId}, ${csvPreview.invalidCount} skipped.`,
+        `Excel import finished: ${xlsxPreview.validRows.length} computer(s) added to ${assignedLab?.code ?? assignedLabId}, ${xlsxPreview.invalidCount} skipped.`,
       )
-      setCsvPreview(null)
+      setXlsxPreview(null)
       if (fileInputRef.current) {
         fileInputRef.current.value = ''
       }
@@ -289,7 +301,7 @@ export function LabSystemsPage() {
       <SectionHeader
         eyebrow={`INFRAMIND AI · Lab Systems · ${assignedLab.code}`}
         title="Lab Systems"
-        description={`Register, bulk-import, and inspect workstations exclusively inside ${assignedLab.name}.`}
+        description={`Register, bulk-import (.xlsx), and inspect workstations exclusively inside ${assignedLab.name}.`}
         actions={
           <button
             type="button"
@@ -405,14 +417,14 @@ export function LabSystemsPage() {
             </button>
             <button
               type="button"
-              onClick={() => setRegistrationMode('csv')}
+              onClick={() => setRegistrationMode('xlsx')}
               className={`cursor-pointer rounded-md px-3 py-1.5 ${
-                registrationMode === 'csv'
+                registrationMode === 'xlsx'
                   ? 'bg-[#0D9EAA] text-white'
                   : 'text-[#64748B] hover:text-[#183153]'
               }`}
             >
-              Bulk CSV Upload
+              Bulk Excel (.xlsx) Import
             </button>
           </div>
         </CardHeader>
@@ -597,7 +609,7 @@ export function LabSystemsPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-[#0D9EAA]/40 bg-[#F3F7FC] p-4">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-[#183153]">
-                    Upload Workstation CSV for {assignedLab.name}
+                    Upload Workstation Excel Workbook (.xlsx) for {assignedLab.name}
                   </p>
                   <p className="text-[length:var(--font-2xs)] text-[#64748B]">
                     Required columns: <code className="text-[#123F68]">computer_id, hostname, ip_address, operating_system, os_version, processor, ram, storage, status</code>
@@ -607,19 +619,19 @@ export function LabSystemsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleDownloadTemplate}
+                    onClick={() => void handleDownloadTemplate()}
                     className="ui-control cursor-pointer border border-[#E2EAF3] bg-white px-3 text-xs font-medium text-[#183153] hover:bg-[#E6F7F8]"
                   >
-                    Download CSV Template
+                    Download Excel Template (.xlsx)
                   </button>
                   <label className="ui-control inline-flex cursor-pointer items-center bg-[#0D9EAA] px-3.5 text-xs font-semibold text-white hover:bg-[#0A848F]">
-                    <span>Choose CSV File</span>
+                    <span>Choose Excel File (.xlsx)</span>
                     <input
                       ref={fileInputRef}
-                      id="csv-upload-input"
+                      id="xlsx-upload-input"
                       type="file"
-                      accept=".csv,text/csv"
-                      onChange={(e) => void handleCsvFileChange(e)}
+                      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                      onChange={(e) => void handleXlsxFileChange(e)}
                       className="sr-only"
                     />
                   </label>
@@ -633,40 +645,40 @@ export function LabSystemsPage() {
                 </div>
               ) : null}
 
-              {csvPreview ? (
+              {xlsxPreview ? (
                 <div className="space-y-3 rounded-xl border border-[#E2EAF3] bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-semibold text-[#183153]">
-                        Import Preview: {csvPreview.fileName}
+                        Excel Preview: {xlsxPreview.fileName} ({xlsxPreview.sheetName})
                       </p>
                       <p className="text-xs text-[#64748B]">
-                        {csvPreview.validRows.length} valid row(s) ready for {assignedLab.code} ·{' '}
-                        {csvPreview.invalidCount} invalid/duplicate row(s) will be skipped
+                        {xlsxPreview.validRows.length} valid row(s) ready for {assignedLab.code} ·{' '}
+                        {xlsxPreview.invalidCount} invalid/duplicate row(s) will be skipped
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setCsvPreview(null)}
+                        onClick={() => setXlsxPreview(null)}
                         className="ui-control-sm cursor-pointer border border-[#E2EAF3] bg-white px-3 text-xs font-medium text-[#64748B] hover:text-[#183153]"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
-                        disabled={isMutating || csvPreview.validRows.length === 0}
-                        onClick={() => void handleConfirmCsvImport()}
+                        disabled={isMutating || xlsxPreview.validRows.length === 0}
+                        onClick={() => void handleConfirmXlsxImport()}
                         className="ui-control-sm cursor-pointer bg-[#0D9EAA] px-3.5 text-xs font-semibold text-white hover:bg-[#0A848F] disabled:opacity-50"
                       >
-                        Import {csvPreview.validRows.length} Valid Computer(s)
+                        Import {xlsxPreview.validRows.length} Valid Computer(s)
                       </button>
                     </div>
                   </div>
 
-                  {csvPreview.headerError ? (
+                  {xlsxPreview.headerError ? (
                     <div className="rounded-lg border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-2 text-xs font-medium text-[#DC4545]">
-                      {csvPreview.headerError}
+                      {xlsxPreview.headerError}
                     </div>
                   ) : (
                     <div className="ui-table-wrap">
@@ -681,7 +693,7 @@ export function LabSystemsPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E2EAF3]">
-                          {csvPreview.rows.map((row) => (
+                          {xlsxPreview.rows.map((row) => (
                             <tr key={`${row.rowNumber}-${row.rawId}`}>
                               <td className="ui-table-td text-xs text-[#64748B]">#{row.rowNumber}</td>
                               <td className="ui-table-td font-mono text-xs font-semibold text-[#123F68]">
@@ -936,7 +948,7 @@ export function LabSystemsPage() {
           <div>
             <CardTitle>Registration &amp; Import History ({assignedLab.code})</CardTitle>
             <CardDescription>
-              Audit of individual workstation registrations and bulk CSV imports in {assignedLab.name}.
+              Audit of individual workstation registrations and bulk Excel (.xlsx) imports in {assignedLab.name}.
             </CardDescription>
           </div>
           <span className="rounded-md bg-[#F3F7FC] px-2.5 py-1 text-xs font-medium text-[#64748B]">
@@ -948,7 +960,7 @@ export function LabSystemsPage() {
             <div className="p-6">
               <EmptyState
                 title="No registration history yet"
-                description="Manual workstation registrations and CSV uploads appear here."
+                description="Manual workstation registrations and Excel (.xlsx) uploads appear here."
               />
             </div>
           ) : (

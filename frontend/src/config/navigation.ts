@@ -6,7 +6,7 @@ export const ROLE_CONFIGS: readonly RoleConfig[] = [
     label: 'Super Admin',
     shortLabel: 'Super Admin',
     basePath: '/super-admin',
-    description: 'System oversight, laboratory monitoring, repair approvals, and staff governance.',
+    description: 'System oversight, laboratory monitoring, troubleshooting, and staff governance.',
     navItems: [
       {
         id: 'dashboard',
@@ -27,7 +27,7 @@ export const ROLE_CONFIGS: readonly RoleConfig[] = [
         label: 'Issue & Solution',
         segment: 'issue-solution',
         icon: 'issue-solution',
-        description: 'Reported issues, diagnostic evidence, and repair approvals.',
+        description: 'Reported issues, diagnostic evidence, software approvals, and physical inspections.',
       },
       {
         id: 'audit-logs',
@@ -57,7 +57,7 @@ export const ROLE_CONFIGS: readonly RoleConfig[] = [
     label: 'Lab Technician',
     shortLabel: 'Lab Tech',
     basePath: '/lab-technician',
-    description: 'Assigned workstation issues, diagnostic inspection, and repair approval requests.',
+    description: 'Assigned workstation issues, diagnostic inspection, and laboratory inventory.',
     navItems: [
       {
         id: 'dashboard',
@@ -85,7 +85,7 @@ export const ROLE_CONFIGS: readonly RoleConfig[] = [
         label: 'Issue & Solution',
         segment: 'issue-solution',
         icon: 'issue-solution',
-        description: 'Issue diagnostics, troubleshooting steps, and repair requests.',
+        description: 'Issue diagnostics, physical inspections, and software decisions.',
       },
       {
         id: 'audit-logs',

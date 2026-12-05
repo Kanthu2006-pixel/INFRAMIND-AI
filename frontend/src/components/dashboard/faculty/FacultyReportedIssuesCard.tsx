@@ -17,10 +17,6 @@ const STATUS_BADGE: Record<IssueStatus, { label: string; className: string }> = 
   open: { label: 'Reported', className: 'bg-[#DC4545]/10 text-[#DC4545]' },
   assigned: { label: 'Assigned', className: 'bg-slate-100 text-[#64748B]' },
   in_progress: { label: 'In Progress', className: 'bg-[#E6F7F8] text-[#0D9EAA]' },
-  awaiting_approval: {
-    label: 'Awaiting Approval',
-    className: 'bg-[#F59E0B]/15 text-[#B45309]',
-  },
   resolved: { label: 'Resolved', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
 }
 

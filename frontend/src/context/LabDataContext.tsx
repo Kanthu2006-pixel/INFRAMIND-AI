@@ -70,6 +70,14 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
     resetDemoData: async () => {
       await runMutation(() => mockLabApiService.resetDemoData())
     },
+    runMonitoringCycle: (triggerSource, actorName) =>
+      runMutation(() =>
+        mockLabApiService.runMonitoringCycle(triggerSource, actorName),
+      ),
+    simulateAbnormalCondition: (preset, actorName, targetLabId) =>
+      runMutation(() =>
+        mockLabApiService.simulateAbnormalCondition(preset, actorName, targetLabId),
+      ),
     registerComputer: (payload) =>
       runMutation(() => mockLabApiService.registerComputer(payload)),
     bulkImportComputers: (payload) =>
@@ -92,10 +100,10 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
       runMutation(() =>
         mockLabApiService.updateDiagnosticState(issueId, nextState, actorRole, actorName),
       ),
-    submitRepairRequest: (payload) =>
-      runMutation(() => mockLabApiService.submitRepairRequest(payload)),
-    decideRepairRequest: (payload) =>
-      runMutation(() => mockLabApiService.decideRepairRequest(payload)),
+    decideSoftwareIssue: (payload) =>
+      runMutation(() => mockLabApiService.decideSoftwareIssue(payload)),
+    updatePhysicalInspection: (payload) =>
+      runMutation(() => mockLabApiService.updatePhysicalInspection(payload)),
     updateComputerStatus: (computerId, status, actorRole, actorName) =>
       runMutation(() =>
         mockLabApiService.updateComputerStatus(computerId, status, actorRole, actorName),
@@ -125,6 +133,10 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
       ),
     markNotificationRead: (notificationId) =>
       runMutation(() => mockLabApiService.markNotificationRead(notificationId)),
+    markNotificationGroupRead: (notificationIds) =>
+      runMutation(() =>
+        mockLabApiService.markNotificationGroupRead(notificationIds),
+      ),
     markAllNotificationsRead: (roleId, displayName, assignedLabId) =>
       runMutation(() =>
         mockLabApiService.markAllNotificationsRead(roleId, displayName, assignedLabId),

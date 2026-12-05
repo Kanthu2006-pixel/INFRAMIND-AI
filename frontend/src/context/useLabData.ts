@@ -5,12 +5,14 @@ import type {
   ComputerStatus,
   CreateIssuePayload,
   CreateUserPayload,
+  DemoSimulationPreset,
+  DetectionRunRecord,
   DiagnosticProcessingState,
   IssueStatus,
   PrototypeSettings,
   RegisterComputerPayload,
-  RepairDecisionPayload,
-  SubmitRepairRequestPayload,
+  SoftwareDecisionPayload,
+  UpdatePhysicalInspectionPayload,
   WorkspaceDataset,
 } from '../types/labContract'
 import type { RoleId } from '../types/navigation'
@@ -22,6 +24,15 @@ export interface LabDataContextValue {
   error: string | null
   refreshDataset: () => Promise<void>
   resetDemoData: () => Promise<void>
+  runMonitoringCycle: (
+    triggerSource: DetectionRunRecord['triggerSource'],
+    actorName: string,
+  ) => Promise<boolean>
+  simulateAbnormalCondition: (
+    preset: DemoSimulationPreset,
+    actorName: string,
+    targetLabId?: string,
+  ) => Promise<boolean>
   registerComputer: (payload: RegisterComputerPayload) => Promise<boolean>
   bulkImportComputers: (payload: BulkImportComputersPayload) => Promise<boolean>
   createIssue: (payload: CreateIssuePayload) => Promise<boolean>
@@ -49,8 +60,10 @@ export interface LabDataContextValue {
     actorRole: ApprovedRole,
     actorName: string,
   ) => Promise<boolean>
-  submitRepairRequest: (payload: SubmitRepairRequestPayload) => Promise<boolean>
-  decideRepairRequest: (payload: RepairDecisionPayload) => Promise<boolean>
+  decideSoftwareIssue: (payload: SoftwareDecisionPayload) => Promise<boolean>
+  updatePhysicalInspection: (
+    payload: UpdatePhysicalInspectionPayload,
+  ) => Promise<boolean>
   updateComputerStatus: (
     computerId: string,
     status: ComputerStatus,
@@ -85,6 +98,7 @@ export interface LabDataContextValue {
     actorName: string,
   ) => Promise<boolean>
   markNotificationRead: (notificationId: string) => Promise<boolean>
+  markNotificationGroupRead: (notificationIds: readonly string[]) => Promise<boolean>
   markAllNotificationsRead: (
     roleId: RoleId,
     displayName: string,
@@ -92,10 +106,7 @@ export interface LabDataContextValue {
   ) => Promise<boolean>
   updateSettings: (
     partial: Partial<
-      Omit<
-        PrototypeSettings,
-        'requireSuperAdminApprovalForRepairs' | 'gmailIntegrationStatus' | 'updatedAt'
-      >
+      Omit<PrototypeSettings, 'gmailIntegrationStatus' | 'updatedAt'>
     >,
     actorRole: ApprovedRole,
     actorName: string,

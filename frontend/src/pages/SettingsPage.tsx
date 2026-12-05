@@ -30,7 +30,7 @@ export function SettingsPage() {
   } = useLabData()
 
   const [draft, setDraft] = useState<
-    Partial<Omit<PrototypeSettings, 'requireSuperAdminApprovalForRepairs' | 'updatedAt'>>
+    Partial<Omit<PrototypeSettings, 'gmailIntegrationStatus' | 'updatedAt'>>
   >({})
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
 
@@ -42,6 +42,26 @@ export function SettingsPage() {
     draft.offlineAlertThresholdCount ??
     dataset?.settings.offlineAlertThresholdCount ??
     2
+  const groupWindowMinutes =
+    draft.commonIssueGroupWindowMinutes ??
+    dataset?.settings.commonIssueGroupWindowMinutes ??
+    120
+  const cpuThreshold =
+    draft.detectionThresholds?.cpuHighThresholdPercent ??
+    dataset?.settings.detectionThresholds.cpuHighThresholdPercent ??
+    85
+  const ramThreshold =
+    draft.detectionThresholds?.ramCriticalThresholdPercent ??
+    dataset?.settings.detectionThresholds.ramCriticalThresholdPercent ??
+    85
+  const diskThreshold =
+    draft.detectionThresholds?.diskCriticalThresholdPercent ??
+    dataset?.settings.detectionThresholds.diskCriticalThresholdPercent ??
+    85
+  const appFailureThreshold =
+    draft.detectionThresholds?.appFailureCountThreshold ??
+    dataset?.settings.detectionThresholds.appFailureCountThreshold ??
+    3
   const highSeverityBanner =
     draft.highSeverityBannerEnabled ??
     dataset?.settings.highSeverityBannerEnabled ??
@@ -57,6 +77,13 @@ export function SettingsPage() {
       {
         simulatedPollingIntervalSeconds: pollingSeconds,
         offlineAlertThresholdCount: offlineThreshold,
+        commonIssueGroupWindowMinutes: groupWindowMinutes,
+        detectionThresholds: {
+          cpuHighThresholdPercent: cpuThreshold,
+          ramCriticalThresholdPercent: ramThreshold,
+          diskCriticalThresholdPercent: diskThreshold,
+          appFailureCountThreshold: appFailureThreshold,
+        },
         highSeverityBannerEnabled: highSeverityBanner,
         compactTablesByDefault: compactTables,
       },
@@ -175,11 +202,146 @@ export function SettingsPage() {
               />
             </div>
 
+            <div>
+              <label
+                htmlFor="group-window"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                Common Issue Grouping Window (minutes)
+              </label>
+              <input
+                id="group-window"
+                type="number"
+                min={5}
+                max={1440}
+                value={groupWindowMinutes}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    commonIssueGroupWindowMinutes: Number(e.target.value),
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="ram-threshold"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                AI Detection: Critical RAM Threshold (%)
+              </label>
+              <input
+                id="ram-threshold"
+                type="number"
+                min={50}
+                max={99}
+                value={ramThreshold}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    detectionThresholds: {
+                      cpuHighThresholdPercent: cpuThreshold,
+                      ramCriticalThresholdPercent: Number(e.target.value),
+                      diskCriticalThresholdPercent: diskThreshold,
+                      appFailureCountThreshold: appFailureThreshold,
+                    },
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="disk-threshold"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                AI Detection: Critical Disk Threshold (%)
+              </label>
+              <input
+                id="disk-threshold"
+                type="number"
+                min={50}
+                max={99}
+                value={diskThreshold}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    detectionThresholds: {
+                      cpuHighThresholdPercent: cpuThreshold,
+                      ramCriticalThresholdPercent: ramThreshold,
+                      diskCriticalThresholdPercent: Number(e.target.value),
+                      appFailureCountThreshold: appFailureThreshold,
+                    },
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="cpu-threshold"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                AI Detection: High CPU Threshold (%)
+              </label>
+              <input
+                id="cpu-threshold"
+                type="number"
+                min={50}
+                max={99}
+                value={cpuThreshold}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    detectionThresholds: {
+                      cpuHighThresholdPercent: Number(e.target.value),
+                      ramCriticalThresholdPercent: ramThreshold,
+                      diskCriticalThresholdPercent: diskThreshold,
+                      appFailureCountThreshold: appFailureThreshold,
+                    },
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="app-fail-threshold"
+                className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+              >
+                AI Detection: Repeated App Failure Count
+              </label>
+              <input
+                id="app-fail-threshold"
+                type="number"
+                min={2}
+                max={20}
+                value={appFailureThreshold}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    detectionThresholds: {
+                      cpuHighThresholdPercent: cpuThreshold,
+                      ramCriticalThresholdPercent: ramThreshold,
+                      diskCriticalThresholdPercent: diskThreshold,
+                      appFailureCountThreshold: Number(e.target.value),
+                    },
+                  }))
+                }
+                className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+              />
+            </div>
+
             <div className="rounded-lg border border-[#E2EAF3] bg-[#F3F7FC] px-4 py-3 text-[length:var(--font-xs)] text-[#64748B] sm:col-span-2">
               <span className="font-semibold text-[#183153]">
-                Safety Policy (Locked):
+                Approval &amp; Safety Policy (Locked):
               </span>{' '}
-              Hardware Issue repairs require Super Admin approval; Software Issue repairs may be approved by Lab Technician or Faculty. Automated remote repair execution is disabled.
+              Software Issues allow direct single-role Approve / Reject by Super Admin, Lab Technician, or Faculty. Hardware Issues follow a notification and technician physical-inspection workflow with no approval buttons or remote execution.
             </div>
 
             <div className="rounded-lg border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 text-[length:var(--font-xs)] text-[#183153] sm:col-span-2">

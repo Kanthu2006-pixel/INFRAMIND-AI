@@ -3,12 +3,19 @@ import { useNavigate } from 'react-router-dom'
 import { ROLE_CONFIGS, buildNavPath } from '../../config/navigation'
 import { useLabData } from '../../context/useLabData'
 import {
+  buildGroupedNotificationFeed,
   formatCategoryLabel,
-  getNotificationsForViewer,
+  formatSourceLabel,
 } from '../../services/notificationService'
 import type { NavItem, RoleConfig, RoleId } from '../../types/navigation'
 import { CalendarIcon } from '../icons/DashboardIcons'
-import { BellIcon, ChevronRightIcon, MenuIcon, UserCircleIcon, XIcon } from '../icons/NavIcons'
+import {
+  BellIcon,
+  ChevronRightIcon,
+  MenuIcon,
+  UserCircleIcon,
+  XIcon,
+} from '../icons/NavIcons'
 
 interface HeaderProps {
   role: RoleConfig
@@ -43,35 +50,49 @@ export function Header({
   onSwitchRole,
 }: HeaderProps) {
   const navigate = useNavigate()
-  const { dataset, markNotificationRead, markAllNotificationsRead } = useLabData()
+  const {
+    dataset,
+    markNotificationRead,
+    markNotificationGroupRead,
+    markAllNotificationsRead,
+  } = useLabData()
   const [today] = useState(() => new Date())
   const [notifOpen, setNotifOpen] = useState(false)
   const [notifFilter, setNotifFilter] = useState<'unread' | 'all' | 'history'>('unread')
   const notifContainerRef = useRef<HTMLDivElement | null>(null)
 
-  const viewerNotifications = useMemo(() => {
-    return getNotificationsForViewer(
+  const feedItems = useMemo(() => {
+    return buildGroupedNotificationFeed(
       dataset?.notifications ?? [],
+      dataset?.issues ?? [],
       role.id,
       displayName,
       assignedLabId,
+      dataset?.settings.commonIssueGroupWindowMinutes ?? 120,
     )
-  }, [assignedLabId, dataset?.notifications, displayName, role.id])
+  }, [
+    assignedLabId,
+    dataset?.issues,
+    dataset?.notifications,
+    dataset?.settings.commonIssueGroupWindowMinutes,
+    displayName,
+    role.id,
+  ])
 
   const unreadCount = useMemo(
-    () => viewerNotifications.filter((n) => !n.isRead).length,
-    [viewerNotifications],
+    () => feedItems.filter((item) => !item.isRead).length,
+    [feedItems],
   )
 
-  const displayedNotifications = useMemo(() => {
+  const displayedItems = useMemo(() => {
     if (notifFilter === 'unread') {
-      return viewerNotifications.filter((n) => !n.isRead)
+      return feedItems.filter((item) => !item.isRead)
     }
     if (notifFilter === 'history') {
-      return viewerNotifications.filter((n) => n.isRead)
+      return feedItems.filter((item) => item.isRead)
     }
-    return viewerNotifications
-  }, [notifFilter, viewerNotifications])
+    return feedItems
+  }, [feedItems, notifFilter])
 
   useEffect(() => {
     if (!notifOpen) return
@@ -170,7 +191,7 @@ export function Header({
             </select>
           </div>
 
-          {/* Notification Center */}
+          {/* Notification Center with Common-Issue Grouping */}
           <div className="relative" ref={notifContainerRef}>
             <button
               type="button"
@@ -195,12 +216,12 @@ export function Header({
               <div
                 role="dialog"
                 aria-label="In-app Notifications"
-                className="fixed inset-x-3 top-14 z-50 rounded-xl border border-[#E2EAF3] bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem]"
+                className="fixed inset-x-3 top-14 z-50 rounded-xl border border-[#E2EAF3] bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[27rem]"
               >
                 <div className="flex items-center justify-between border-b border-[#E2EAF3] px-4 py-3">
                   <div>
                     <p className="text-xs font-semibold text-[#183153]">
-                      Notifications ({viewerNotifications.length})
+                      Notifications ({feedItems.length})
                     </p>
                     <p className="text-[11px] text-[#64748B]">
                       {role.id === 'lab-technician' && assignedLabCode
@@ -236,10 +257,10 @@ export function Header({
                   {(
                     [
                       { id: 'unread', label: `Unread (${unreadCount})` },
-                      { id: 'all', label: `All (${viewerNotifications.length})` },
+                      { id: 'all', label: `All (${feedItems.length})` },
                       {
                         id: 'history',
-                        label: `History (${viewerNotifications.length - unreadCount})`,
+                        label: `History (${feedItems.length - unreadCount})`,
                       },
                     ] as const
                   ).map((tab) => (
@@ -258,121 +279,225 @@ export function Header({
                   ))}
                 </div>
 
-                {/* Notification list */}
-                <div className="max-h-96 divide-y divide-[#E2EAF3] overflow-y-auto">
-                  {displayedNotifications.length === 0 ? (
+                {/* Notification list (grouped common issues + standalone alerts) */}
+                <div className="max-h-[26rem] divide-y divide-[#E2EAF3] overflow-y-auto">
+                  {displayedItems.length === 0 ? (
                     <div className="px-4 py-8 text-center text-xs text-[#64748B]">
                       No {notifFilter === 'unread' ? 'unread ' : ''}notifications for this view.
                     </div>
                   ) : (
-                    displayedNotifications.map((note) => (
-                      <div
-                        key={note.id}
-                        className={`space-y-1.5 px-4 py-3 text-xs ${
-                          note.isRead ? 'bg-white' : 'bg-[#F3F7FC]/75'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`inline-block h-2 w-2 rounded-full ${
-                                note.isRead ? 'bg-slate-300' : 'bg-[#0D9EAA]'
-                              }`}
-                            />
-                            <span className="font-mono font-semibold text-[#123F68]">
-                              {note.computerId}
-                            </span>
-                            <span className="rounded bg-[#E6F7F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#123F68]">
-                              {formatCategoryLabel(note.issueCategory)}
-                            </span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-[#64748B]">
-                              {note.priority}
-                            </span>
-                          </div>
-                          <span className="shrink-0 text-[10px] text-[#64748B]">
-                            {note.createdAt}
-                          </span>
-                        </div>
-
-                        <p className="font-semibold text-[#183153]">{note.problemSummary}</p>
-                        <p className="text-[11px] text-[#64748B]">
-                          Host: <span className="font-mono">{note.computerHostname}</span> ·{' '}
-                          {note.labName}
-                        </p>
-                        <p className="text-[11px] text-[#64748B]">
-                          Reporter: {note.reporterName} ({note.reporterRole}) · Reported {note.reportedAt}
-                        </p>
-
-                        {note.kind === 'ai_diagnosis' ? (
-                          <div className="rounded-md border border-[#E2EAF3] bg-white p-2 text-[11px] text-[#183153]">
-                            <p>
-                              <strong>AI State (Sim.):</strong> {note.diagnosticState}
-                            </p>
-                            {note.diagnosticResult ? (
-                              <p className="mt-0.5">{note.diagnosticResult}</p>
-                            ) : null}
-                            {note.suggestedCause ? (
-                              <p className="mt-0.5 text-[#64748B]">
-                                <strong>Cause:</strong> {note.suggestedCause}
-                              </p>
-                            ) : null}
-                            {note.suggestedSolution ? (
-                              <p className="mt-0.5 text-[#64748B]">
-                                <strong>Suggestion:</strong> {note.suggestedSolution}
-                              </p>
-                            ) : null}
-                            {note.approvalRequirement ? (
-                              <p className="mt-0.5 font-medium text-[#123F68]">
-                                {note.approvalRequirement}
-                              </p>
-                            ) : null}
-                          </div>
-                        ) : null}
-
-                        {note.approvalRequirement && note.kind !== 'ai_diagnosis' ? (
-                          <p className="text-[11px] font-medium text-[#123F68]">
-                            {note.approvalRequirement}
-                            {note.approvalStatus ? ` · Status: ${note.approvalStatus}` : ''}
-                          </p>
-                        ) : null}
-
-                        {note.approvalDecisionBy ? (
-                          <p className="text-[11px] font-medium text-[#16A36A]">
-                            Decision ({note.approvalStatus}) recorded by {note.approvalDecisionBy}
-                          </p>
-                        ) : null}
-
-                        <div className="flex items-center justify-between pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void markNotificationRead(note.id)
-                              setNotifOpen(false)
-                              navigate(
-                                `${role.basePath}/issue-solution?issueId=${encodeURIComponent(note.issueId)}`,
-                              )
-                            }}
-                            className="cursor-pointer text-[11px] font-semibold text-[#0D9EAA] hover:text-[#0A848F]"
+                    displayedItems.map((item) => {
+                      if (item.type === 'grouped') {
+                        return (
+                          <div
+                            key={item.groupKey}
+                            data-grouped-notification="true"
+                            className={`space-y-2 px-4 py-3 text-xs ${
+                              item.isRead ? 'bg-white' : 'bg-[#E6F7F8]/40'
+                            }`}
                           >
-                            Open related issue →
-                          </button>
-                          {!note.isRead ? (
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-block h-2 w-2 rounded-full ${
+                                    item.isRead ? 'bg-slate-300' : 'bg-[#0D9EAA]'
+                                  }`}
+                                />
+                                <span className="rounded bg-[#123F68] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                  Grouped · {item.affectedCount} Computers
+                                </span>
+                                <span className="rounded bg-[#E6F7F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#123F68]">
+                                  {formatCategoryLabel(item.issueCategory)}
+                                </span>
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-[#64748B]">
+                                  {item.priority}
+                                </span>
+                              </div>
+                            </div>
+
+                            <p className="font-bold text-[#123F68]">{item.headline}</p>
+                            <p className="font-medium text-[#183153]">
+                              {item.commonProblemDescription}
+                            </p>
+                            <p className="text-[11px] text-[#64748B]">
+                              <strong className="text-[#183153]">Lab:</strong> {item.labName} ·{' '}
+                              <strong className="text-[#183153]">Window:</strong>{' '}
+                              {item.earliestReportedAt} – {item.latestReportedAt}
+                            </p>
+
+                            <div className="rounded-md border border-[#E2EAF3] bg-white p-2 text-[11px] space-y-1">
+                              <p className="text-[#183153]">
+                                <strong>Affected Computers ({item.affectedCount}):</strong>{' '}
+                                <span className="font-mono text-[#123F68]">
+                                  {item.affectedComputers.map((c) => c.computerId).join(', ')}
+                                </span>
+                              </p>
+                              <p className="text-[#64748B]">
+                                <strong>Diagnostic Findings:</strong> {item.commonDiagnosticFindings}
+                              </p>
+                              <p className="text-[#64748B]">
+                                <strong>Suggested Solution:</strong> {item.suggestedSolution}
+                              </p>
+                              <p
+                                className={`font-medium ${
+                                  item.hasMixedStatuses ? 'text-[#B45309]' : 'text-[#123F68]'
+                                }`}
+                              >
+                                <strong>
+                                  {item.issueCategory === 'software'
+                                    ? 'Approval Statuses:'
+                                    : 'Inspection Statuses:'}
+                                </strong>{' '}
+                                {item.approvalOrStatusSummary}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void markNotificationGroupRead(item.notificationIds)
+                                  setNotifOpen(false)
+                                  navigate(
+                                    `${role.basePath}/issue-solution?groupedIds=${encodeURIComponent(item.issueIds.join(','))}`,
+                                  )
+                                }}
+                                className="cursor-pointer rounded bg-[#0D9EAA] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0A848F]"
+                              >
+                                View Grouped Issues ({item.affectedCount}) →
+                              </button>
+                              {!item.isRead ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void markNotificationGroupRead(item.notificationIds)
+                                  }
+                                  className="cursor-pointer text-[11px] text-[#64748B] hover:text-[#183153]"
+                                >
+                                  Mark read
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        )
+                      }
+
+                      const note = item.notification
+                      return (
+                        <div
+                          key={note.id}
+                          className={`space-y-1.5 px-4 py-3 text-xs ${
+                            item.isRead ? 'bg-white' : 'bg-[#F3F7FC]/75'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-block h-2 w-2 rounded-full ${
+                                  item.isRead ? 'bg-slate-300' : 'bg-[#0D9EAA]'
+                                }`}
+                              />
+                              <span className="font-mono font-semibold text-[#123F68]">
+                                {note.computerId}
+                              </span>
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  note.issueSource === 'AI_DETECTED'
+                                    ? 'bg-[#0D9EAA] text-white'
+                                    : 'bg-slate-200 text-[#183153]'
+                                }`}
+                              >
+                                {formatSourceLabel(note.issueSource)}
+                              </span>
+                              <span className="rounded bg-[#E6F7F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#123F68]">
+                                {formatCategoryLabel(note.issueCategory)}
+                              </span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-[#64748B]">
+                                {note.priority}
+                              </span>
+                            </div>
+                            <span className="shrink-0 text-[10px] text-[#64748B]">
+                              {note.createdAt}
+                            </span>
+                          </div>
+
+                          <p className="font-semibold text-[#183153]">{note.problemSummary}</p>
+                          <p className="text-[11px] text-[#64748B]">
+                            Host: <span className="font-mono">{note.computerHostname}</span> ·{' '}
+                            {note.labName}
+                          </p>
+                          <p className="text-[11px] text-[#64748B]">
+                            Reporter: {note.reporterName} ({note.reporterRole}) · Reported{' '}
+                            {note.reportedAt}
+                          </p>
+
+                          {note.kind === 'ai_diagnosis' ? (
+                            <div className="rounded-md border border-[#E2EAF3] bg-white p-2 text-[11px] text-[#183153]">
+                              <p>
+                                <strong>AI State (Sim.):</strong> {note.diagnosticState}
+                              </p>
+                              {note.diagnosticResult ? (
+                                <p className="mt-0.5">{note.diagnosticResult}</p>
+                              ) : null}
+                              {note.suggestedCause ? (
+                                <p className="mt-0.5 text-[#64748B]">
+                                  <strong>Cause:</strong> {note.suggestedCause}
+                                </p>
+                              ) : null}
+                              {note.suggestedSolution ? (
+                                <p className="mt-0.5 text-[#64748B]">
+                                  <strong>Suggestion:</strong> {note.suggestedSolution}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : null}
+
+                          {note.workflowSummary ? (
+                            <p className="text-[11px] font-medium text-[#123F68]">
+                              {note.workflowSummary}
+                            </p>
+                          ) : null}
+
+                          {note.decidedByLabel ? (
+                            <p className="text-[11px] font-medium text-[#16A36A]">
+                              Updated ({note.softwareApprovalStatus ?? note.physicalInspectionStatus}) by{' '}
+                              {note.decidedByLabel}
+                            </p>
+                          ) : null}
+
+                          <div className="flex items-center justify-between pt-1">
                             <button
                               type="button"
-                              onClick={() => void markNotificationRead(note.id)}
-                              className="cursor-pointer text-[11px] text-[#64748B] hover:text-[#183153]"
+                              onClick={() => {
+                                void markNotificationRead(note.id)
+                                setNotifOpen(false)
+                                navigate(
+                                  `${role.basePath}/issue-solution?issueId=${encodeURIComponent(note.issueId)}`,
+                                )
+                              }}
+                              className="cursor-pointer text-[11px] font-semibold text-[#0D9EAA] hover:text-[#0A848F]"
                             >
-                              Mark read
+                              Open related issue →
                             </button>
-                          ) : null}
+                            {!item.isRead ? (
+                              <button
+                                type="button"
+                                onClick={() => void markNotificationRead(note.id)}
+                                className="cursor-pointer text-[11px] text-[#64748B] hover:text-[#183153]"
+                              >
+                                Mark read
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      )
+                    })
                   )}
                 </div>
 
                 <div className="border-t border-[#E2EAF3] bg-[#F8FBFF] px-4 py-2 text-[10px] text-[#64748B]">
-                  In-app routing active · Gmail email notifications: Pending backend &amp; email-service integration.
+                  In-app routing active · Grouping window:{' '}
+                  {dataset?.settings.commonIssueGroupWindowMinutes ?? 120}m · Gmail: Pending backend integration.
                 </div>
               </div>
             ) : null}

@@ -5,7 +5,7 @@ export type StatTone = 'neutral' | 'success' | 'warning' | 'danger'
 
 interface StatCardProps {
   title: string
-  value: number
+  value: number | string
   icon: ReactNode
   statusLabel: string
   tone?: StatTone
