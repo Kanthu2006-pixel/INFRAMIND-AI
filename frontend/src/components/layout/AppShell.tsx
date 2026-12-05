@@ -2,6 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getActiveNavItem, getRoleFromPathname } from '../../config/navigation'
 import { useAuth } from '../../context/useAuth'
+import { useLabData } from '../../context/useLabData'
+import {
+  findLaboratoryById,
+  resolveTechnicianAssignedLabId,
+} from '../../utils/technicianAssignment'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 
@@ -19,6 +24,7 @@ export function AppShell({ children }: AppShellProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const { session, switchRolePreview, logout } = useAuth()
+  const { dataset } = useLabData()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
@@ -29,6 +35,17 @@ export function AppShell({ children }: AppShellProps) {
     session && session.roleId === currentRole.id
       ? session.displayName
       : DEFAULT_DISPLAY_NAMES[currentRole.id]
+
+  const assignedLabId =
+    currentRole.id === 'lab-technician'
+      ? resolveTechnicianAssignedLabId(
+          session,
+          displayName,
+          dataset?.users ?? [],
+          dataset?.labs ?? [],
+        )
+      : undefined
+  const assignedLab = findLaboratoryById(assignedLabId, dataset?.labs ?? [])
 
   const handleLogout = () => {
     logout()
@@ -47,6 +64,9 @@ export function AppShell({ children }: AppShellProps) {
       <Sidebar
         role={currentRole}
         displayName={displayName}
+        assignedLabLabel={
+          assignedLab ? `${assignedLab.code} · ${assignedLab.name}` : undefined
+        }
         isCollapsed={isSidebarCollapsed}
         isMobileOpen={isMobileMenuOpen}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -59,6 +79,8 @@ export function AppShell({ children }: AppShellProps) {
           role={currentRole}
           activeItem={activeNavItem}
           displayName={displayName}
+          assignedLabId={assignedLabId}
+          assignedLabCode={assignedLab?.code}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
           onSwitchRole={(roleId, targetPath) => {
             switchRolePreview(roleId)

@@ -67,6 +67,13 @@ export const ROLE_CONFIGS: readonly RoleConfig[] = [
         description: 'Operational summary of assigned issues, computer status, and approvals.',
       },
       {
+        id: 'lab-systems',
+        label: 'Lab Systems',
+        segment: 'lab-systems',
+        icon: 'lab-systems',
+        description: 'Register and manage workstations in your assigned laboratory.',
+      },
+      {
         id: 'system-status',
         label: 'System Status',
         segment: 'system-status',

@@ -14,6 +14,7 @@ import {
   LoadingState,
   SimulatedDataBanner,
 } from '../components/ui/WorkspaceStateNotice'
+import { useAuth } from '../context/useAuth'
 import { useLabData } from '../context/useLabData'
 import type { ApprovedRole } from '../types/labContract'
 
@@ -24,6 +25,7 @@ const APPROVED_ROLES: readonly ApprovedRole[] = [
 ]
 
 export function UserManagementPage() {
+  const { session, updateAccountAssignedLab } = useAuth()
   const {
     dataset,
     isLoading,
@@ -32,11 +34,16 @@ export function UserManagementPage() {
     refreshDataset,
     toggleStaffUserStatus,
     updateStaffUserRole,
+    updateTechnicianLabAssignment,
     clearError,
   } = useLabData()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState<'all' | ApprovedRole>('all')
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const labs = useMemo(() => dataset?.labs ?? [], [dataset?.labs])
+  const actorName = session?.displayName || 'A. Sharma'
 
   const filteredUsers = useMemo(() => {
     if (!dataset) return []
@@ -44,14 +51,36 @@ export function UserManagementPage() {
     return dataset.users.filter((user) => {
       if (roleFilter !== 'all' && user.role !== roleFilter) return false
       if (!q) return true
+      const labName =
+        labs.find((l) => l.id === user.assignedLabId)?.name.toLowerCase() ?? ''
       return (
         user.name.toLowerCase().includes(q) ||
         user.email.toLowerCase().includes(q) ||
         user.department.toLowerCase().includes(q) ||
-        user.role.toLowerCase().includes(q)
+        user.role.toLowerCase().includes(q) ||
+        labName.includes(q)
       )
     })
-  }, [dataset, roleFilter, searchQuery])
+  }, [dataset, labs, roleFilter, searchQuery])
+
+  const handleLabAssignmentChange = async (
+    userId: string,
+    userEmail: string,
+    userName: string,
+    labId: string,
+  ) => {
+    const ok = await updateTechnicianLabAssignment(
+      userId,
+      labId,
+      'Super Admin',
+      actorName,
+    )
+    if (ok) {
+      updateAccountAssignedLab(userEmail, labId)
+      const labLabel = labs.find((l) => l.id === labId)?.name ?? labId
+      setNotice(`Assigned Lab Technician ${userName} to ${labLabel}.`)
+    }
+  }
 
   if (isLoading && !dataset) {
     return (
@@ -66,7 +95,7 @@ export function UserManagementPage() {
       <SectionHeader
         eyebrow="INFRAMIND AI · Super Admin"
         title="User Management"
-        description="Manage authorized campus staff directory records across the three approved roles: Super Admin, Lab Technician, and Faculty."
+        description="Manage authorized campus staff directory records across the three approved roles and assign Lab Technicians to exactly one laboratory."
       />
 
       <SimulatedDataBanner context="Staff directory prototype only — real authentication, passwords, and server-side access control belong to a later phase." />
@@ -77,6 +106,19 @@ export function UserManagementPage() {
           onRetry={() => void refreshDataset()}
           onDismiss={clearError}
         />
+      ) : null}
+
+      {notice ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#16A36A]/30 bg-[#16A36A]/10 px-4 py-3 text-xs font-medium text-[#16A36A]">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="cursor-pointer hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
       ) : null}
 
       <Card>
@@ -93,7 +135,7 @@ export function UserManagementPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, email, department..."
+              placeholder="Search by name, email, lab, department..."
               className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] placeholder:text-[#64748B]/70 focus:border-[#0D9EAA] focus:outline-none"
             />
           </div>
@@ -126,7 +168,7 @@ export function UserManagementPage() {
           <div>
             <CardTitle>Authorized Campus Staff</CardTitle>
             <CardDescription>
-              Only Super Admin, Lab Technician, and Faculty roles are supported.
+              Only Super Admin, Lab Technician, and Faculty roles are supported. Each Lab Technician is assigned to one laboratory.
             </CardDescription>
           </div>
           <span className="rounded-md bg-[#F3F7FC] px-2.5 py-1 text-[length:var(--font-2xs)] font-medium text-[#64748B]">
@@ -144,7 +186,7 @@ export function UserManagementPage() {
             </div>
           ) : (
             <div className="ui-table-wrap">
-              <table className="w-full min-w-[520px] border-collapse text-left">
+              <table className="w-full min-w-[640px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[#E2EAF3] bg-[#F8FBFF] font-semibold uppercase tracking-wider text-[#64748B]">
                     <th scope="col" className="ui-table-th">
@@ -153,7 +195,10 @@ export function UserManagementPage() {
                     <th scope="col" className="ui-table-th">
                       Role
                     </th>
-                    <th scope="col" className="ui-table-th hidden sm:table-cell">
+                    <th scope="col" className="ui-table-th">
+                      Assigned Laboratory
+                    </th>
+                    <th scope="col" className="ui-table-th hidden lg:table-cell">
                       Department
                     </th>
                     <th scope="col" className="ui-table-th">
@@ -183,7 +228,7 @@ export function UserManagementPage() {
                               user.id,
                               e.target.value as ApprovedRole,
                               'Super Admin',
-                              'A. Sharma',
+                              actorName,
                             )
                           }
                           className="ui-control-sm border border-[#E2EAF3] bg-white px-2 font-medium text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
@@ -195,7 +240,35 @@ export function UserManagementPage() {
                           ))}
                         </select>
                       </td>
-                      <td className="ui-table-td hidden text-[length:var(--font-xs)] text-[#64748B] sm:table-cell">
+                      <td className="ui-table-td">
+                        {user.role === 'Lab Technician' ? (
+                          <select
+                            aria-label={`Assigned laboratory for ${user.name}`}
+                            value={user.assignedLabId ?? ''}
+                            disabled={isMutating}
+                            onChange={(e) =>
+                              void handleLabAssignmentChange(
+                                user.id,
+                                user.email,
+                                user.name,
+                                e.target.value,
+                              )
+                            }
+                            className="ui-control-sm max-w-[14rem] border border-[#E2EAF3] bg-white px-2 text-[length:var(--font-xs)] font-medium text-[#123F68] focus:border-[#0D9EAA] focus:outline-none"
+                          >
+                            {labs.map((lab) => (
+                              <option key={lab.id} value={lab.id}>
+                                {lab.code} — {lab.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-[length:var(--font-xs)] text-[#64748B]">
+                            Campus-wide / N/A
+                          </span>
+                        )}
+                      </td>
+                      <td className="ui-table-td hidden text-[length:var(--font-xs)] text-[#64748B] lg:table-cell">
                         {user.department}
                       </td>
                       <td className="ui-table-td">
@@ -217,7 +290,7 @@ export function UserManagementPage() {
                             void toggleStaffUserStatus(
                               user.id,
                               'Super Admin',
-                              'A. Sharma',
+                              actorName,
                             )
                           }
                           className="ui-control-sm cursor-pointer border border-[#E2EAF3] bg-white px-3 font-medium text-[#183153] hover:bg-[#F3F7FC]"

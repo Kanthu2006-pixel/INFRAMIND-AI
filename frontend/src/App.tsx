@@ -7,6 +7,7 @@ import { LabDataProvider } from './context/LabDataContext'
 import { AuditLogsPage } from './pages/AuditLogsPage'
 import { FacultyDashboardPage } from './pages/FacultyDashboardPage'
 import { IssueSolutionPage } from './pages/IssueSolutionPage'
+import { LabSystemsPage } from './pages/LabSystemsPage'
 import { LabTechnicianDashboardPage } from './pages/LabTechnicianDashboardPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ShellSectionPage } from './pages/ShellSectionPage'
@@ -25,6 +26,9 @@ function renderRolePage(role: RoleConfig, item: NavItem): ReactElement {
       if (role.id === 'super-admin') return <SuperAdminDashboardPage />
       if (role.id === 'lab-technician') return <LabTechnicianDashboardPage />
       return <FacultyDashboardPage />
+    case 'lab-systems':
+      if (role.id === 'lab-technician') return <LabSystemsPage />
+      break
     case 'system-status':
       return <SystemStatusPage roleId={role.id} />
     case 'issue-solution':

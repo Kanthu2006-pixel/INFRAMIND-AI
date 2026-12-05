@@ -1,13 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ROLE_CONFIGS, buildNavPath } from '../../config/navigation'
+import { useLabData } from '../../context/useLabData'
+import {
+  formatCategoryLabel,
+  getNotificationsForViewer,
+} from '../../services/notificationService'
 import type { NavItem, RoleConfig, RoleId } from '../../types/navigation'
 import { CalendarIcon } from '../icons/DashboardIcons'
-import { BellIcon, ChevronRightIcon, MenuIcon, UserCircleIcon } from '../icons/NavIcons'
+import { BellIcon, ChevronRightIcon, MenuIcon, UserCircleIcon, XIcon } from '../icons/NavIcons'
 
 interface HeaderProps {
   role: RoleConfig
   activeItem: NavItem
   displayName: string
+  assignedLabId?: string
+  assignedLabCode?: string
   onOpenMobileMenu: () => void
   onSwitchRole: (roleId: RoleId, targetPath: string) => void
 }
@@ -29,10 +37,55 @@ export function Header({
   role,
   activeItem,
   displayName,
+  assignedLabId,
+  assignedLabCode,
   onOpenMobileMenu,
   onSwitchRole,
 }: HeaderProps) {
+  const navigate = useNavigate()
+  const { dataset, markNotificationRead, markAllNotificationsRead } = useLabData()
   const [today] = useState(() => new Date())
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [notifFilter, setNotifFilter] = useState<'unread' | 'all' | 'history'>('unread')
+  const notifContainerRef = useRef<HTMLDivElement | null>(null)
+
+  const viewerNotifications = useMemo(() => {
+    return getNotificationsForViewer(
+      dataset?.notifications ?? [],
+      role.id,
+      displayName,
+      assignedLabId,
+    )
+  }, [assignedLabId, dataset?.notifications, displayName, role.id])
+
+  const unreadCount = useMemo(
+    () => viewerNotifications.filter((n) => !n.isRead).length,
+    [viewerNotifications],
+  )
+
+  const displayedNotifications = useMemo(() => {
+    if (notifFilter === 'unread') {
+      return viewerNotifications.filter((n) => !n.isRead)
+    }
+    if (notifFilter === 'history') {
+      return viewerNotifications.filter((n) => n.isRead)
+    }
+    return viewerNotifications
+  }, [notifFilter, viewerNotifications])
+
+  useEffect(() => {
+    if (!notifOpen) return
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        notifContainerRef.current &&
+        !notifContainerRef.current.contains(event.target as Node)
+      ) {
+        setNotifOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [notifOpen])
 
   const handleRoleChange = (nextRoleId: RoleId) => {
     const nextRole = ROLE_CONFIGS.find((item) => item.id === nextRoleId)
@@ -45,6 +98,7 @@ export function Header({
       ? buildNavPath(nextRole, matchingSegment)
       : nextRole.basePath
 
+    setNotifOpen(false)
     onSwitchRole(nextRoleId, targetPath)
   }
 
@@ -85,7 +139,7 @@ export function Header({
           </div>
         </div>
 
-        {/* Right: compact date, prototype role switcher, notifications, profile */}
+        {/* Right: compact date, prototype role switcher, notifications center, profile */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <span className="hidden h-[var(--control-h)] items-center gap-1.5 rounded-lg border border-[#E2EAF3] bg-[#F3F7FC] px-2.5 text-[length:var(--font-xs)] font-medium text-[#183153] lg:inline-flex">
             <CalendarIcon className="h-3.5 w-3.5 text-[#0D9EAA]" />
@@ -116,22 +170,226 @@ export function Header({
             </select>
           </div>
 
-          <button
-            type="button"
-            aria-label="Notifications (prototype)"
-            title="Notifications — prototype placeholder"
-            className="inline-flex h-[var(--control-h-sm)] w-[var(--control-h-sm)] items-center justify-center rounded-lg border border-[#E2EAF3] bg-white text-[#64748B] hover:bg-[#F3F7FC] hover:text-[#183153] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9EAA] sm:h-[var(--control-h)] sm:w-[var(--control-h)]"
-          >
-            <BellIcon className="h-4 w-4" />
-          </button>
+          {/* Notification Center */}
+          <div className="relative" ref={notifContainerRef}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              aria-label={`Notifications (${unreadCount} unread)`}
+              aria-expanded={notifOpen}
+              title={`In-app notifications (${unreadCount} unread)`}
+              className="relative inline-flex h-[var(--control-h-sm)] w-[var(--control-h-sm)] cursor-pointer items-center justify-center rounded-lg border border-[#E2EAF3] bg-white text-[#183153] hover:bg-[#F3F7FC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9EAA] sm:h-[var(--control-h)] sm:w-[var(--control-h)]"
+            >
+              <BellIcon className="h-4 w-4" />
+              {unreadCount > 0 ? (
+                <span
+                  data-testid="unread-notification-count"
+                  className="absolute -right-1 -top-1 inline-flex min-w-[1.1rem] items-center justify-center rounded-full bg-[#DC4545] px-1 text-[10px] font-bold leading-4 text-white"
+                >
+                  {unreadCount}
+                </span>
+              ) : null}
+            </button>
+
+            {notifOpen ? (
+              <div
+                role="dialog"
+                aria-label="In-app Notifications"
+                className="fixed inset-x-3 top-14 z-50 rounded-xl border border-[#E2EAF3] bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem]"
+              >
+                <div className="flex items-center justify-between border-b border-[#E2EAF3] px-4 py-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#183153]">
+                      Notifications ({viewerNotifications.length})
+                    </p>
+                    <p className="text-[11px] text-[#64748B]">
+                      {role.id === 'lab-technician' && assignedLabCode
+                        ? `Routed exclusively for ${assignedLabCode}`
+                        : `${role.label} inbox · ${unreadCount} unread`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {unreadCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void markAllNotificationsRead(role.id, displayName, assignedLabId)
+                        }
+                        className="cursor-pointer text-[11px] font-semibold text-[#0D9EAA] hover:text-[#0A848F]"
+                      >
+                        Mark all read
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      aria-label="Close notifications"
+                      className="rounded p-1 text-[#64748B] hover:bg-[#F3F7FC] hover:text-[#183153]"
+                    >
+                      <XIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filter tabs */}
+                <div className="flex gap-1 border-b border-[#E2EAF3] bg-[#F8FBFF] px-3 py-1.5 text-[11px] font-medium">
+                  {(
+                    [
+                      { id: 'unread', label: `Unread (${unreadCount})` },
+                      { id: 'all', label: `All (${viewerNotifications.length})` },
+                      {
+                        id: 'history',
+                        label: `History (${viewerNotifications.length - unreadCount})`,
+                      },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setNotifFilter(tab.id)}
+                      className={`cursor-pointer rounded-md px-2.5 py-1 ${
+                        notifFilter === tab.id
+                          ? 'bg-[#0D9EAA] text-white'
+                          : 'text-[#64748B] hover:text-[#183153]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Notification list */}
+                <div className="max-h-96 divide-y divide-[#E2EAF3] overflow-y-auto">
+                  {displayedNotifications.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-xs text-[#64748B]">
+                      No {notifFilter === 'unread' ? 'unread ' : ''}notifications for this view.
+                    </div>
+                  ) : (
+                    displayedNotifications.map((note) => (
+                      <div
+                        key={note.id}
+                        className={`space-y-1.5 px-4 py-3 text-xs ${
+                          note.isRead ? 'bg-white' : 'bg-[#F3F7FC]/75'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-block h-2 w-2 rounded-full ${
+                                note.isRead ? 'bg-slate-300' : 'bg-[#0D9EAA]'
+                              }`}
+                            />
+                            <span className="font-mono font-semibold text-[#123F68]">
+                              {note.computerId}
+                            </span>
+                            <span className="rounded bg-[#E6F7F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#123F68]">
+                              {formatCategoryLabel(note.issueCategory)}
+                            </span>
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-[#64748B]">
+                              {note.priority}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-[10px] text-[#64748B]">
+                            {note.createdAt}
+                          </span>
+                        </div>
+
+                        <p className="font-semibold text-[#183153]">{note.problemSummary}</p>
+                        <p className="text-[11px] text-[#64748B]">
+                          Host: <span className="font-mono">{note.computerHostname}</span> ·{' '}
+                          {note.labName}
+                        </p>
+                        <p className="text-[11px] text-[#64748B]">
+                          Reporter: {note.reporterName} ({note.reporterRole}) · Reported {note.reportedAt}
+                        </p>
+
+                        {note.kind === 'ai_diagnosis' ? (
+                          <div className="rounded-md border border-[#E2EAF3] bg-white p-2 text-[11px] text-[#183153]">
+                            <p>
+                              <strong>AI State (Sim.):</strong> {note.diagnosticState}
+                            </p>
+                            {note.diagnosticResult ? (
+                              <p className="mt-0.5">{note.diagnosticResult}</p>
+                            ) : null}
+                            {note.suggestedCause ? (
+                              <p className="mt-0.5 text-[#64748B]">
+                                <strong>Cause:</strong> {note.suggestedCause}
+                              </p>
+                            ) : null}
+                            {note.suggestedSolution ? (
+                              <p className="mt-0.5 text-[#64748B]">
+                                <strong>Suggestion:</strong> {note.suggestedSolution}
+                              </p>
+                            ) : null}
+                            {note.approvalRequirement ? (
+                              <p className="mt-0.5 font-medium text-[#123F68]">
+                                {note.approvalRequirement}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        {note.approvalRequirement && note.kind !== 'ai_diagnosis' ? (
+                          <p className="text-[11px] font-medium text-[#123F68]">
+                            {note.approvalRequirement}
+                            {note.approvalStatus ? ` · Status: ${note.approvalStatus}` : ''}
+                          </p>
+                        ) : null}
+
+                        {note.approvalDecisionBy ? (
+                          <p className="text-[11px] font-medium text-[#16A36A]">
+                            Decision ({note.approvalStatus}) recorded by {note.approvalDecisionBy}
+                          </p>
+                        ) : null}
+
+                        <div className="flex items-center justify-between pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void markNotificationRead(note.id)
+                              setNotifOpen(false)
+                              navigate(
+                                `${role.basePath}/issue-solution?issueId=${encodeURIComponent(note.issueId)}`,
+                              )
+                            }}
+                            className="cursor-pointer text-[11px] font-semibold text-[#0D9EAA] hover:text-[#0A848F]"
+                          >
+                            Open related issue →
+                          </button>
+                          {!note.isRead ? (
+                            <button
+                              type="button"
+                              onClick={() => void markNotificationRead(note.id)}
+                              className="cursor-pointer text-[11px] text-[#64748B] hover:text-[#183153]"
+                            >
+                              Mark read
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="border-t border-[#E2EAF3] bg-[#F8FBFF] px-4 py-2 text-[10px] text-[#64748B]">
+                  In-app routing active · Gmail email notifications: Pending backend &amp; email-service integration.
+                </div>
+              </div>
+            ) : null}
+          </div>
 
           <div
             className="hidden h-[var(--control-h)] items-center gap-2 rounded-lg border border-[#E2EAF3] bg-white px-2.5 text-[#183153] sm:flex"
-            title={`${displayName} · ${role.label} (Prototype Session)`}
+            title={
+              assignedLabCode
+                ? `${displayName} · ${role.label} · Assigned: ${assignedLabCode}`
+                : `${displayName} · ${role.label} (Prototype Session)`
+            }
           >
             <UserCircleIcon className="h-4 w-4 shrink-0 text-[#0D9EAA]" />
-            <span className="max-w-[8.5rem] truncate whitespace-nowrap text-[length:var(--font-xs)] font-medium">
+            <span className="max-w-[9.5rem] truncate whitespace-nowrap text-[length:var(--font-xs)] font-medium">
               {displayName}
+              {assignedLabCode ? ` · ${assignedLabCode}` : ''}
             </span>
           </div>
         </div>

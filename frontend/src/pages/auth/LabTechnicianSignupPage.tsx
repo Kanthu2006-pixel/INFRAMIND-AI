@@ -2,27 +2,39 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { EyeIcon, EyeOffIcon } from '../../components/icons/DashboardIcons'
 import { useAuth } from '../../context/useAuth'
+import { useLabData } from '../../context/useLabData'
 import { AuthLayout } from './AuthLayout'
 
 export function LabTechnicianSignupPage() {
   const navigate = useNavigate()
   const { registerLabTechnician } = useAuth()
+  const { dataset, syncRegisteredTechnicianUser } = useLabData()
+
+  const labs = dataset?.labs ?? []
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
+  const [assignedLabId, setAssignedLabId] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError(null)
+
+    if (!assignedLabId.trim()) {
+      setError('Please select one Assigned Laboratory before creating your account.')
+      return
+    }
+
     const result = registerLabTechnician({
       fullName,
       email,
       username,
+      assignedLabId,
       password,
       confirmPassword,
     })
@@ -30,6 +42,13 @@ export function LabTechnicianSignupPage() {
       setError(result.error ?? 'Registration failed.')
       return
     }
+
+    await syncRegisteredTechnicianUser({
+      name: fullName,
+      email,
+      assignedLabId,
+    })
+
     navigate('/lab-technician')
   }
 
@@ -37,9 +56,9 @@ export function LabTechnicianSignupPage() {
     <AuthLayout
       roleBadge="Lab Technician · Sign-Up"
       title="Create Lab Technician Account"
-      subtitle="Register a Lab Technician prototype account for workstation triage and diagnostics."
+      subtitle="Register a Lab Technician prototype account bound to one assigned campus laboratory."
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-3.5">
         {error ? (
           <div
             role="alert"
@@ -103,6 +122,32 @@ export function LabTechnicianSignupPage() {
               className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
             />
           </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="lt-assigned-lab"
+            className="block text-[length:var(--font-xs)] font-medium text-[#183153]"
+          >
+            Assigned Laboratory <span className="text-[#DC4545]">*</span>
+          </label>
+          <select
+            id="lt-assigned-lab"
+            required
+            value={assignedLabId}
+            onChange={(e) => setAssignedLabId(e.target.value)}
+            className="ui-control mt-1 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+          >
+            <option value="">Select exactly one assigned laboratory...</option>
+            {labs.map((lab) => (
+              <option key={lab.id} value={lab.id}>
+                {lab.code} — {lab.name} ({lab.location})
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[length:var(--font-2xs)] text-[#64748B]">
+            Technicians manage workstations and receive notifications exclusively for their assigned laboratory. Only Super Admin can reassign laboratories later.
+          </p>
         </div>
 
         <div className="rounded-lg border border-[#E2EAF3] bg-[#F3F7FC] px-3 py-2 text-[length:var(--font-2xs)] text-[#64748B]">

@@ -21,9 +21,11 @@ export interface AuthContextValue {
     fullName: string
     email: string
     username: string
+    assignedLabId: string
     password: string
     confirmPassword: string
   }) => AuthResult
+  updateAccountAssignedLab: (emailOrName: string, assignedLabId: string) => void
   switchRolePreview: (roleId: RoleId) => void
   logout: () => void
 }

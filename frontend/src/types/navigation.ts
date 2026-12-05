@@ -2,6 +2,7 @@ export type RoleId = 'super-admin' | 'lab-technician' | 'faculty'
 
 export type NavIconName =
   | 'dashboard'
+  | 'lab-systems'
   | 'system-status'
   | 'issue-solution'
   | 'audit-logs'

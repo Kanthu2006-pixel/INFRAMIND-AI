@@ -168,8 +168,20 @@ export function ShieldAlertIcon(props: IconProps) {
   )
 }
 
+export function ServerStackIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+      <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+      <line x1="6" x2="6.01" y1="6" y2="6" />
+      <line x1="6" x2="6.01" y1="18" y2="18" />
+    </SvgIcon>
+  )
+}
+
 const NAV_ICON_MAP: Record<NavIconName, (props: IconProps) => React.JSX.Element> = {
   dashboard: LayoutDashboardIcon,
+  'lab-systems': ServerStackIcon,
   'system-status': ActivityIcon,
   'issue-solution': WrenchIcon,
   'audit-logs': FileTextIcon,

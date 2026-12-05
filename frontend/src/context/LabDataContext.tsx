@@ -70,6 +70,10 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
     resetDemoData: async () => {
       await runMutation(() => mockLabApiService.resetDemoData())
     },
+    registerComputer: (payload) =>
+      runMutation(() => mockLabApiService.registerComputer(payload)),
+    bulkImportComputers: (payload) =>
+      runMutation(() => mockLabApiService.bulkImportComputers(payload)),
     createIssue: (payload) =>
       runMutation(() => mockLabApiService.createIssue(payload)),
     updateIssueStatus: (issueId, status, actorRole, actorName) =>
@@ -80,9 +84,13 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
       runMutation(() =>
         mockLabApiService.assignIssue(issueId, assigneeName, actorRole, actorName),
       ),
-    runRuleDiagnostic: (issueId, actorRole, actorName) =>
+    runRuleDiagnostic: (issueId, actorRole, actorName, requestedState) =>
       runMutation(() =>
-        mockLabApiService.runRuleDiagnostic(issueId, actorRole, actorName),
+        mockLabApiService.runRuleDiagnostic(issueId, actorRole, actorName, requestedState),
+      ),
+    updateDiagnosticState: (issueId, nextState, actorRole, actorName) =>
+      runMutation(() =>
+        mockLabApiService.updateDiagnosticState(issueId, nextState, actorRole, actorName),
       ),
     submitRepairRequest: (payload) =>
       runMutation(() => mockLabApiService.submitRepairRequest(payload)),
@@ -96,6 +104,8 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
       runMutation(() =>
         mockLabApiService.createStaffUser(payload, actorRole, actorName),
       ),
+    syncRegisteredTechnicianUser: (input) =>
+      runMutation(() => mockLabApiService.syncRegisteredTechnicianUser(input)),
     toggleStaffUserStatus: (userId, actorRole, actorName) =>
       runMutation(() =>
         mockLabApiService.toggleStaffUserStatus(userId, actorRole, actorName),
@@ -103,6 +113,21 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
     updateStaffUserRole: (userId, role, actorRole, actorName) =>
       runMutation(() =>
         mockLabApiService.updateStaffUserRole(userId, role, actorRole, actorName),
+      ),
+    updateTechnicianLabAssignment: (userId, assignedLabId, actorRole, actorName) =>
+      runMutation(() =>
+        mockLabApiService.updateTechnicianLabAssignment(
+          userId,
+          assignedLabId,
+          actorRole,
+          actorName,
+        ),
+      ),
+    markNotificationRead: (notificationId) =>
+      runMutation(() => mockLabApiService.markNotificationRead(notificationId)),
+    markAllNotificationsRead: (roleId, displayName, assignedLabId) =>
+      runMutation(() =>
+        mockLabApiService.markAllNotificationsRead(roleId, displayName, assignedLabId),
       ),
     updateSettings: (partial, actorRole, actorName) =>
       runMutation(() =>

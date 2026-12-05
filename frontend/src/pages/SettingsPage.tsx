@@ -179,7 +179,21 @@ export function SettingsPage() {
               <span className="font-semibold text-[#183153]">
                 Safety Policy (Locked):
               </span>{' '}
-              All repair recommendations remain advisory and require Super Admin approval; automated remote repair execution is disabled.
+              Hardware Issue repairs require Super Admin approval; Software Issue repairs may be approved by Lab Technician or Faculty. Automated remote repair execution is disabled.
+            </div>
+
+            <div className="rounded-lg border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 text-[length:var(--font-xs)] text-[#183153] sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  Gmail Notification Delivery
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] ring-1 ring-inset ring-[#F59E0B]/30">
+                  Pending Backend / Email-Service Integration
+                </span>
+              </div>
+              <p className="mt-1 text-[#64748B]">
+                In-app laboratory-based notifications are active across sessions. Outbound Gmail alerts are queued behind a backend email adapter placeholder (`EmailNotificationTransport`) — no Gmail credentials or API secrets are configured in this frontend prototype.
+              </p>
             </div>
           </CardContent>
         </Card>

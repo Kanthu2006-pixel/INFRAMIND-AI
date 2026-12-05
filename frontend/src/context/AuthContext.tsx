@@ -44,10 +44,30 @@ const DEFAULT_ACCOUNTS: readonly RegisteredPrototypeAccount[] = [
     fullName: PROTOTYPE_DEMO_SEED_USERS.labTechnician.fullName,
     email: PROTOTYPE_DEMO_SEED_USERS.labTechnician.email,
     username: PROTOTYPE_DEMO_SEED_USERS.labTechnician.username,
+    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
     verifier: demoDigest(PROTOTYPE_DEMO_SEED_USERS.labTechnician.demoPasscode),
     createdAt: '2026-12-01',
   },
+  {
+    id: 'AUTH-LT-2',
+    roleId: 'lab-technician',
+    fullName: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.fullName,
+    email: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.email,
+    username: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.username,
+    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.assignedLabId,
+    verifier: demoDigest(PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.demoPasscode),
+    createdAt: '2026-12-01',
+  },
 ]
+
+function migrateAccount(account: RegisteredPrototypeAccount): RegisteredPrototypeAccount {
+  if (account.roleId !== 'lab-technician') return account
+  if (account.assignedLabId) return account
+  return {
+    ...account,
+    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
+  }
+}
 
 function loadAccounts(): RegisteredPrototypeAccount[] {
   try {
@@ -57,7 +77,17 @@ function loadAccounts(): RegisteredPrototypeAccount[] {
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return [...DEFAULT_ACCOUNTS]
     }
-    return parsed
+    const migrated = parsed.map(migrateAccount)
+    for (const seed of DEFAULT_ACCOUNTS) {
+      if (
+        !migrated.some(
+          (item) => item.username.toLowerCase() === seed.username.toLowerCase(),
+        )
+      ) {
+        migrated.push(seed)
+      }
+    }
+    return migrated
   } catch {
     return [...DEFAULT_ACCOUNTS]
   }
@@ -75,7 +105,14 @@ function loadSession(): PrototypeSession | null {
   try {
     const raw = window.localStorage.getItem(SESSION_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as PrototypeSession
+    const parsed = JSON.parse(raw) as PrototypeSession
+    if (parsed.roleId === 'lab-technician' && !parsed.assignedLabId) {
+      return {
+        ...parsed,
+        assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
+      }
+    }
+    return parsed
   } catch {
     return null
   }
@@ -93,9 +130,21 @@ function saveSession(session: PrototypeSession | null): void {
   }
 }
 
-const PREVIEW_USERS: Record<RoleId, { displayName: string; username: string }> = {
-  'super-admin': { displayName: 'A. Sharma', username: 'superadmin' },
-  'lab-technician': { displayName: 'R. Nair', username: 'technician' },
+const PREVIEW_USERS: Record<
+  RoleId,
+  { displayName: string; username: string; email?: string; assignedLabId?: string }
+> = {
+  'super-admin': {
+    displayName: PROTOTYPE_DEMO_SEED_USERS.superAdmin.fullName,
+    username: PROTOTYPE_DEMO_SEED_USERS.superAdmin.username,
+    email: PROTOTYPE_DEMO_SEED_USERS.superAdmin.email,
+  },
+  'lab-technician': {
+    displayName: PROTOTYPE_DEMO_SEED_USERS.labTechnician.fullName,
+    username: PROTOTYPE_DEMO_SEED_USERS.labTechnician.username,
+    email: PROTOTYPE_DEMO_SEED_USERS.labTechnician.email,
+    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
+  },
   faculty: {
     displayName: FACULTY_SHARED_CREDENTIALS.displayName,
     username: FACULTY_SHARED_CREDENTIALS.username,
@@ -154,10 +203,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const assignedLabId =
+        roleId === 'lab-technician'
+          ? matched.assignedLabId ||
+            PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId
+          : undefined
+
       commitSession({
         roleId,
         displayName: matched.fullName,
         username: matched.username,
+        email: matched.email,
+        assignedLabId,
         isPrototypePreview: false,
         signedInAt: new Date().toISOString(),
       })
@@ -231,6 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         roleId: 'super-admin',
         displayName: newAccount.fullName,
         username: newAccount.username,
+        email: newAccount.email,
         isPrototypePreview: false,
         signedInAt: new Date().toISOString(),
       })
@@ -244,6 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       fullName: string
       email: string
       username: string
+      assignedLabId: string
       password: string
       confirmPassword: string
     }): AuthResult => {
@@ -253,6 +312,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         !input.username.trim()
       ) {
         return { ok: false, error: 'All registration fields are required.' }
+      }
+      if (!input.assignedLabId.trim()) {
+        return {
+          ok: false,
+          error: 'Assigned Laboratory is required. Select exactly one laboratory.',
+        }
       }
       if (input.password.length < 6) {
         return {
@@ -285,6 +350,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fullName: input.fullName.trim(),
         email: input.email.trim(),
         username: input.username.trim(),
+        assignedLabId: input.assignedLabId.trim(),
         verifier: demoDigest(input.password),
         createdAt: new Date().toISOString().slice(0, 10),
       }
@@ -297,12 +363,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         roleId: 'lab-technician',
         displayName: newAccount.fullName,
         username: newAccount.username,
+        email: newAccount.email,
+        assignedLabId: newAccount.assignedLabId,
         isPrototypePreview: false,
         signedInAt: new Date().toISOString(),
       })
       return { ok: true }
     },
     [accounts, commitSession],
+  )
+
+  const updateAccountAssignedLab = useCallback(
+    (emailOrName: string, assignedLabId: string) => {
+      const normalized = emailOrName.trim().toLowerCase()
+      const nextAccounts = accounts.map((acc) => {
+        if (
+          acc.roleId === 'lab-technician' &&
+          (acc.email.toLowerCase() === normalized ||
+            acc.fullName.toLowerCase() === normalized)
+        ) {
+          return { ...acc, assignedLabId }
+        }
+        return acc
+      })
+      setAccounts(nextAccounts)
+      saveAccounts(nextAccounts)
+
+      if (
+        session?.roleId === 'lab-technician' &&
+        (session.email?.toLowerCase() === normalized ||
+          session.displayName.toLowerCase() === normalized)
+      ) {
+        commitSession({ ...session, assignedLabId })
+      }
+    },
+    [accounts, commitSession, session],
   )
 
   const switchRolePreview = useCallback(
@@ -312,6 +407,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         roleId,
         displayName: defaults.displayName,
         username: defaults.username,
+        email: defaults.email,
+        assignedLabId: defaults.assignedLabId,
         isPrototypePreview: true,
         signedInAt: new Date().toISOString(),
       })
@@ -330,6 +427,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithRole,
         registerSuperAdmin,
         registerLabTechnician,
+        updateAccountAssignedLab,
         switchRolePreview,
         logout,
       }}

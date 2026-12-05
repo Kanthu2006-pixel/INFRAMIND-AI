@@ -20,10 +20,17 @@ import {
   LoadingState,
   SimulatedDataBanner,
 } from '../components/ui/WorkspaceStateNotice'
+import { useAuth } from '../context/useAuth'
 import { useLabData } from '../context/useLabData'
+import {
+  canRoleApproveIssueCategory,
+  getApprovalAuthorityLabel,
+} from '../services/labApiService'
+import { formatCategoryLabel } from '../services/notificationService'
 import type {
   ApprovedRole,
   DiagnosticConfidence,
+  DiagnosticProcessingState,
   IssueCategory,
   IssuePriority,
   IssueRecord,
@@ -48,6 +55,11 @@ const PRIORITY_STYLES: Record<IssuePriority, string> = {
   low: 'bg-slate-100 text-[#64748B]',
 }
 
+const CATEGORY_STYLES: Record<IssueCategory, string> = {
+  hardware: 'bg-[#123F68]/10 text-[#123F68]',
+  software: 'bg-[#E6F7F8] text-[#0D9EAA]',
+}
+
 const STATUS_STYLES: Record<IssueStatus, { label: string; className: string }> = {
   open: { label: 'Open', className: 'bg-[#DC4545]/10 text-[#DC4545]' },
   assigned: { label: 'Assigned', className: 'bg-slate-100 text-[#183153]' },
@@ -59,7 +71,10 @@ const STATUS_STYLES: Record<IssueStatus, { label: string; className: string }> =
   resolved: { label: 'Resolved', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
 }
 
-const CONFIDENCE_STYLES: Record<DiagnosticConfidence, { label: string; className: string }> = {
+const CONFIDENCE_STYLES: Record<
+  DiagnosticConfidence,
+  { label: string; className: string }
+> = {
   high: { label: 'High Confidence', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
   moderate: { label: 'Moderate Confidence', className: 'bg-[#E6F7F8] text-[#123F68]' },
   insufficient: {
@@ -68,11 +83,25 @@ const CONFIDENCE_STYLES: Record<DiagnosticConfidence, { label: string; className
   },
 }
 
-const APPROVAL_STYLES: Record<RepairApprovalStatus, { label: string; className: string }> = {
-  pending: { label: 'Pending Super Admin Approval', className: 'bg-[#F59E0B]/15 text-[#B45309]' },
+const APPROVAL_STYLES: Record<
+  RepairApprovalStatus,
+  { label: string; className: string }
+> = {
+  pending: { label: 'Pending Approval', className: 'bg-[#F59E0B]/15 text-[#B45309]' },
   approved: { label: 'Approved', className: 'bg-[#16A36A]/12 text-[#16A36A]' },
   rejected: { label: 'Rejected', className: 'bg-[#DC4545]/10 text-[#DC4545]' },
 }
+
+const DIAGNOSTIC_STATES: readonly DiagnosticProcessingState[] = [
+  'Queued',
+  'Running',
+  'Completed',
+  'Failed',
+  'Unavailable',
+  'Pending Approval',
+  'Executing',
+  'Verified',
+]
 
 const LIFECYCLE_STEPS: readonly { status: IssueStatus; label: string }[] = [
   { status: 'open', label: 'Reported' },
@@ -85,9 +114,11 @@ const LIFECYCLE_STEPS: readonly { status: IssueStatus; label: string }[] = [
 export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
   const [searchParams] = useSearchParams()
   const prefilledComputerId = searchParams.get('computerId') ?? ''
+  const urlIssueId = searchParams.get('issueId') ?? ''
   const shouldOpenReport =
     searchParams.get('action') === 'report' || Boolean(prefilledComputerId)
 
+  const { session } = useAuth()
   const {
     dataset,
     isLoading,
@@ -98,23 +129,34 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
     updateIssueStatus,
     assignIssue,
     runRuleDiagnostic,
+    updateDiagnosticState,
     submitRepairRequest,
     decideRepairRequest,
     clearError,
   } = useLabData()
 
   const roleLabel = ROLE_LABELS[roleId]
+  const actorName =
+    (session?.roleId === roleId ? session.displayName : undefined) ??
+    (roleId === 'faculty'
+      ? 'Dr. M. Rao'
+      : roleId === 'lab-technician'
+        ? 'R. Nair'
+        : 'A. Sharma')
+
   const isFaculty = roleId === 'faculty'
-  const isTechnician = roleId === 'lab-technician'
   const isSuperAdmin = roleId === 'super-admin'
 
   const [reportFormToggle, setReportFormToggle] = useState<boolean | null>(null)
-  const showReportForm = reportFormToggle ?? (isFaculty || shouldOpenReport)
+  const showReportForm = reportFormToggle ?? (isFaculty && !urlIssueId ? true : shouldOpenReport)
   const [viewTab, setViewTab] = useState<'issues' | 'approvals'>('issues')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | IssueStatus>('all')
-  const [facultyOnlyFilter, setFacultyOnlyFilter] = useState(isFaculty)
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null)
+  const [categoryFilter, setCategoryFilter] = useState<'all' | IssueCategory>('all')
+  const [facultyOnlyFilter, setFacultyOnlyFilter] = useState(false)
+  const [selectedIssueIdOverride, setSelectedIssueIdOverride] = useState<string | null>(
+    null,
+  )
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
 
   // Report issue form state
@@ -125,15 +167,13 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
   const [reportDescription, setReportDescription] = useState('')
   const [reportCategory, setReportCategory] = useState<IssueCategory>('hardware')
   const [reportPriority, setReportPriority] = useState<IssuePriority>('medium')
-  const [reportReporterName, setReportReporterName] = useState(
-    isFaculty ? 'Dr. M. Rao' : isTechnician ? 'R. Nair' : 'A. Sharma',
-  )
+  const [reportReporterName, setReportReporterName] = useState(actorName)
 
-  // Repair request form state (Lab Technician)
+  // Repair request form state
   const [proposedAction, setProposedAction] = useState('')
   const [estimatedImpact, setEstimatedImpact] = useState('')
 
-  // Approval decision note (Super Admin)
+  // Approval decision note
   const [reviewNote, setReviewNote] = useState('')
 
   const filteredIssues = useMemo(() => {
@@ -142,6 +182,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
     return dataset.issues.filter((issue) => {
       if (facultyOnlyFilter && issue.reportedByRole !== 'Faculty') return false
       if (statusFilter !== 'all' && issue.status !== statusFilter) return false
+      if (categoryFilter !== 'all' && issue.category !== categoryFilter) return false
       if (!q) return true
       return (
         issue.computerId.toLowerCase().includes(q) ||
@@ -150,16 +191,17 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
         issue.description.toLowerCase().includes(q)
       )
     })
-  }, [dataset, facultyOnlyFilter, searchQuery, statusFilter])
+  }, [categoryFilter, dataset, facultyOnlyFilter, searchQuery, statusFilter])
 
   const selectedIssue: IssueRecord | null = useMemo(() => {
     if (!dataset) return null
-    if (selectedIssueId) {
-      const found = dataset.issues.find((item) => item.id === selectedIssueId)
+    const preferredId = selectedIssueIdOverride || urlIssueId
+    if (preferredId) {
+      const found = dataset.issues.find((item) => item.id === preferredId)
       if (found) return found
     }
     return filteredIssues[0] ?? null
-  }, [dataset, filteredIssues, selectedIssueId])
+  }, [dataset, filteredIssues, selectedIssueIdOverride, urlIssueId])
 
   const repairRequestIssues = useMemo(() => {
     if (!dataset) return []
@@ -187,9 +229,20 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
       setReportTitle('')
       setReportDescription('')
       setFeedbackMessage(
-        'Issue report submitted to the prototype store and recorded in Audit Logs.',
+        `${formatCategoryLabel(reportCategory)} submitted to the prototype store, Audit Logs, and routed to the laboratory's assigned technician.`,
       )
-      setSelectedIssueId(null)
+      setSelectedIssueIdOverride(null)
+    }
+  }
+
+  const handleRunDiagnostics = async (issue: IssueRecord) => {
+    await updateDiagnosticState(issue.id, 'Queued', roleLabel, actorName)
+    await updateDiagnosticState(issue.id, 'Running', roleLabel, actorName)
+    const ok = await runRuleDiagnostic(issue.id, roleLabel, actorName)
+    if (ok) {
+      setFeedbackMessage(
+        `Simulated AI diagnostic workflow finished for ${issue.computerId} and notified the assigned laboratory technician.`,
+      )
     }
   }
 
@@ -200,13 +253,14 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
       issueId: selectedIssue.id,
       proposedAction,
       estimatedImpact,
-      requestedByName: 'R. Nair',
+      requestedByRole: roleLabel,
+      requestedByName: actorName,
     })
     if (ok) {
       setProposedAction('')
       setEstimatedImpact('')
       setFeedbackMessage(
-        `Advisory repair request submitted for ${selectedIssue.computerId}. Awaiting Super Admin approval.`,
+        `${formatCategoryLabel(selectedIssue.category)} repair request submitted for ${selectedIssue.computerId}. Approval authority: ${getApprovalAuthorityLabel(selectedIssue.category)}.`,
       )
     }
   }
@@ -220,12 +274,13 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
       requestId,
       decision,
       reviewNote,
-      reviewedByName: 'A. Sharma',
+      actorRole: roleLabel,
+      reviewedByName: actorName,
     })
     if (ok) {
       setReviewNote('')
       setFeedbackMessage(
-        `Repair request for ${computerId} marked ${decision}. Recorded in Audit Logs.`,
+        `Repair request for ${computerId} marked ${decision} by ${roleLabel} (${actorName}) and logged in Audit Logs.`,
       )
     }
   }
@@ -238,6 +293,13 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
     )
   }
 
+  const renderPermissionHint = (category: IssueCategory) => {
+    if (category === 'hardware') {
+      return 'Hardware Issue policy: Only Super Admin may approve or reject repairs. Lab Technician and Faculty retain inspection/visibility only.'
+    }
+    return 'Software Issue policy: Either Lab Technician or Faculty may approve or reject repairs (approval by one authorized role is sufficient). Super Admin retains read-only administrative oversight.'
+  }
+
   return (
     <PageContainer>
       <SectionHeader
@@ -245,37 +307,35 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
         title="Issue & Solution"
         description={
           isFaculty
-            ? 'Report laboratory computer issues and track troubleshooting progress.'
-            : 'Inspect reported issues, evaluate advisory diagnostics, and coordinate repair approvals.'
+            ? 'Report Hardware or Software laboratory issues, track troubleshooting progress, and review authorized Software repair approvals.'
+            : 'Inspect reported Hardware/Software issues, evaluate advisory diagnostics, and enforce role-based repair approvals.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {!isFaculty ? (
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => setViewTab('issues')}
-                  className={`cursor-pointer rounded-md px-2.5 py-1.5 ${
-                    viewTab === 'issues'
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Issues Queue
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewTab('approvals')}
-                  className={`cursor-pointer rounded-md px-2.5 py-1.5 ${
-                    viewTab === 'approvals'
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Repair Status &amp; History ({repairRequestIssues.length})
-                </button>
-              </div>
-            ) : null}
+            <div className="inline-flex rounded-lg border border-[#E2EAF3] bg-white p-0.5 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => setViewTab('issues')}
+                className={`cursor-pointer rounded-md px-2.5 py-1.5 ${
+                  viewTab === 'issues'
+                    ? 'bg-[#E6F7F8] text-[#123F68]'
+                    : 'text-[#64748B] hover:text-[#183153]'
+                }`}
+              >
+                Issues Queue
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewTab('approvals')}
+                className={`cursor-pointer rounded-md px-2.5 py-1.5 ${
+                  viewTab === 'approvals'
+                    ? 'bg-[#E6F7F8] text-[#123F68]'
+                    : 'text-[#64748B] hover:text-[#183153]'
+                }`}
+              >
+                Repair Approvals &amp; History ({repairRequestIssues.length})
+              </button>
+            </div>
 
             <button
               type="button"
@@ -288,42 +348,49 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
         }
       />
 
-      <SimulatedDataBanner context="Suggested troubleshooting steps and repair approvals are advisory-only prototype workflows. No remote repair or script execution occurs." />
+      <SimulatedDataBanner context="Diagnostic execution states, troubleshooting guidance, and repair approvals are simulated prototype workflows. No remote repair commands are executed on campus hardware." />
 
       {error ? (
-        <ErrorBanner message={error} onRetry={() => void refreshDataset()} onDismiss={clearError} />
+        <ErrorBanner
+          message={error}
+          onRetry={() => void refreshDataset()}
+          onDismiss={clearError}
+        />
       ) : null}
 
       {feedbackMessage ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#16A36A]/30 bg-[#16A36A]/10 px-4 py-3 text-xs font-medium text-[#16A36A]">
           <div className="flex items-center gap-2">
-            <CheckCircleIcon className="h-4 w-4 text-emerald-600" />
+            <CheckCircleIcon className="h-4 w-4 shrink-0" />
             <span>{feedbackMessage}</span>
           </div>
           <button
             type="button"
             onClick={() => setFeedbackMessage(null)}
-            className="cursor-pointer text-emerald-700 hover:underline"
+            className="cursor-pointer hover:underline"
           >
             Dismiss
           </button>
         </div>
       ) : null}
 
-      {/* Report Issue Form */}
+      {/* Report Issue Form — available to all three approved roles */}
       {showReportForm ? (
         <Card>
           <CardHeader>
-            <CardTitle>Report an Issue</CardTitle>
+            <CardTitle>Report an Issue ({roleLabel})</CardTitle>
             <CardDescription>
-              Submit a new workstation incident report to the laboratory queue.
+              All three approved roles can report Hardware Issues or Software Issues. Reports automatically route to the technician assigned to the computer’s laboratory.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleSubmitIssue(e)} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label htmlFor="report-computer" className="block text-xs font-medium text-slate-700">
+                  <label
+                    htmlFor="report-computer"
+                    className="block text-xs font-medium text-[#183153]"
+                  >
                     Workstation
                   </label>
                   <select
@@ -331,7 +398,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     value={reportComputerId}
                     onChange={(e) => setReportComputerOverride(e.target.value)}
                     required
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-sm text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
                   >
                     {dataset?.computers.map((computer) => (
                       <option key={computer.id} value={computer.id}>
@@ -342,31 +409,35 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="report-category" className="block text-xs font-medium text-slate-700">
-                    Category
+                  <label
+                    htmlFor="report-category"
+                    className="block text-xs font-medium text-[#183153]"
+                  >
+                    Issue Category
                   </label>
                   <select
                     id="report-category"
                     value={reportCategory}
                     onChange={(e) => setReportCategory(e.target.value as IssueCategory)}
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-sm text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
                   >
-                    <option value="hardware">Hardware</option>
-                    <option value="network">Network</option>
-                    <option value="software">Software</option>
-                    <option value="peripherals">Peripherals</option>
+                    <option value="hardware">Hardware Issue</option>
+                    <option value="software">Software Issue</option>
                   </select>
                 </div>
 
                 <div>
-                  <label htmlFor="report-priority" className="block text-xs font-medium text-slate-700">
+                  <label
+                    htmlFor="report-priority"
+                    className="block text-xs font-medium text-[#183153]"
+                  >
                     Priority
                   </label>
                   <select
                     id="report-priority"
                     value={reportPriority}
                     onChange={(e) => setReportPriority(e.target.value as IssuePriority)}
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-sm text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -375,7 +446,10 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="report-name" className="block text-xs font-medium text-slate-700">
+                  <label
+                    htmlFor="report-name"
+                    className="block text-xs font-medium text-[#183153]"
+                  >
                     Reporter Name ({roleLabel})
                   </label>
                   <input
@@ -384,13 +458,16 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     value={reportReporterName}
                     onChange={(e) => setReportReporterName(e.target.value)}
                     required
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-sm text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="report-title" className="block text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="report-title"
+                  className="block text-xs font-medium text-[#183153]"
+                >
                   Issue Summary
                 </label>
                 <input
@@ -399,13 +476,16 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                   value={reportTitle}
                   onChange={(e) => setReportTitle(e.target.value)}
                   required
-                  placeholder="e.g., Monitor fails to wake or no Ethernet link in lab session"
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                  placeholder="e.g., Monitor fails to wake or Python IDE fails to launch"
+                  className="mt-1 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-sm text-[#183153] placeholder:text-[#64748B]/70 focus:border-[#0D9EAA] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="report-description" className="block text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="report-description"
+                  className="block text-xs font-medium text-[#183153]"
+                >
                   Observed Symptoms &amp; Context
                 </label>
                 <textarea
@@ -415,11 +495,14 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                   onChange={(e) => setReportDescription(e.target.value)}
                   required
                   placeholder="Describe what happened, when it started, and any visible error messages..."
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-sm text-[#183153] placeholder:text-[#64748B]/70 focus:border-[#0D9EAA] focus:outline-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[#64748B]">
+                  {renderPermissionHint(reportCategory)}
+                </p>
                 <button
                   type="submit"
                   disabled={isMutating}
@@ -433,36 +516,44 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
         </Card>
       ) : null}
 
-      {/* Repair Status & History Tab (Technician / Super Admin only) */}
-      {!isFaculty && viewTab === 'approvals' ? (
+      {/* Repair Approvals & History Tab */}
+      {viewTab === 'approvals' ? (
         <Card>
           <CardHeader>
-            <CardTitle>Repair Approval Status &amp; History</CardTitle>
+            <CardTitle>Repair Approval Status &amp; Permission Matrix</CardTitle>
             <CardDescription>
-              Advisory repair requests submitted by Lab Technicians and reviewed by Super Admin.
+              Hardware Issues require Super Admin approval. Software Issues require approval by either Lab Technician or Faculty.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {repairRequestIssues.length === 0 ? (
               <EmptyState
                 title="No repair requests recorded"
-                description="Repair approval requests submitted from an issue's detail view will appear here."
+                description="Repair approval requests submitted from an issue detail view appear here."
               />
             ) : (
               repairRequestIssues.map((issue) => {
                 const req = issue.repairRequest!
                 const badge = APPROVAL_STYLES[req.status]
+                const canDecide = canRoleApproveIssueCategory(roleLabel, issue.category)
+                const authorityLabel = getApprovalAuthorityLabel(issue.category)
+
                 return (
                   <div
                     key={req.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/50 p-4"
+                    data-repair-card={issue.id}
+                    className="rounded-lg border border-[#E2EAF3] bg-[#F8FBFF] p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-mono font-semibold text-[#123F68]">
                           {issue.computerId}
                         </span>
-                        <span className="text-[#64748B]">·</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CATEGORY_STYLES[issue.category]}`}
+                        >
+                          {formatCategoryLabel(issue.category)}
+                        </span>
                         <span className="font-medium text-[#183153]">{issue.title}</span>
                         <span className="text-[#64748B]">({issue.labName})</span>
                       </div>
@@ -473,50 +564,65 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                       </span>
                     </div>
 
-                    <p className="mt-2 text-sm font-medium text-slate-900">
+                    <p className="mt-2 text-sm font-medium text-[#183153]">
                       {req.proposedAction}
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      Approval Authority:{' '}
+                      <strong className="text-[#123F68]">{authorityLabel}</strong> ·
                       Requested by {req.requestedByName} ({req.requestedAt}) · Impact:{' '}
                       {req.estimatedImpact}
                     </p>
-                    {req.reviewNote ? (
-                      <p className="mt-2 rounded-md bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-inset ring-slate-200">
-                        <span className="font-semibold">Super Admin Note:</span>{' '}
-                        {req.reviewNote}
+
+                    {req.reviewedByName ? (
+                      <p className="mt-1.5 text-xs font-medium text-[#183153]">
+                        Decision by {req.reviewedByName} ({req.reviewedByRole}) on{' '}
+                        {req.reviewedAt}
                       </p>
                     ) : null}
 
-                    {isSuperAdmin && req.status === 'pending' ? (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-                        <input
-                          type="text"
-                          value={reviewNote}
-                          onChange={(e) => setReviewNote(e.target.value)}
-                          placeholder="Optional approval/rejection note..."
-                          className="ui-control-sm min-w-0 w-full border border-slate-200 bg-white px-3 text-slate-900 sm:w-auto sm:flex-1"
-                        />
-                        <button
-                          type="button"
-                          disabled={isMutating}
-                          onClick={() =>
-                            void handleRepairDecision(req.id, issue.computerId, 'approved')
-                          }
-                          className="cursor-pointer rounded-md bg-[#16A36A] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
-                        >
-                          Approve Repair
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isMutating}
-                          onClick={() =>
-                            void handleRepairDecision(req.id, issue.computerId, 'rejected')
-                          }
-                          className="cursor-pointer rounded-md border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-1.5 text-xs font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
-                        >
-                          Reject
-                        </button>
-                      </div>
+                    {req.reviewNote ? (
+                      <p className="mt-2 rounded-md bg-white px-3 py-2 text-xs text-[#183153] ring-1 ring-inset ring-[#E2EAF3]">
+                        <span className="font-semibold">Reviewer Note:</span> {req.reviewNote}
+                      </p>
+                    ) : null}
+
+                    {req.status === 'pending' ? (
+                      canDecide ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E2EAF3] pt-3">
+                          <input
+                            type="text"
+                            value={reviewNote}
+                            onChange={(e) => setReviewNote(e.target.value)}
+                            placeholder="Optional approval/rejection note..."
+                            className="ui-control-sm min-w-0 w-full border border-[#E2EAF3] bg-white px-3 text-[#183153] sm:w-auto sm:flex-1"
+                          />
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() =>
+                              void handleRepairDecision(req.id, issue.computerId, 'approved')
+                            }
+                            className="cursor-pointer rounded-md bg-[#16A36A] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                          >
+                            Approve Repair
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() =>
+                              void handleRepairDecision(req.id, issue.computerId, 'rejected')
+                            }
+                            className="cursor-pointer rounded-md border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-1.5 text-xs font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="mt-3 rounded-md border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#64748B]">
+                          {renderPermissionHint(issue.category)}
+                        </p>
+                      )
                     ) : null}
                   </div>
                 )
@@ -531,20 +637,34 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
           <div className="space-y-4 xl:col-span-5">
             <Card>
               <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search computer, lab, or summary..."
+                    placeholder="Search computer, lab..."
                     aria-label="Search issues"
                     className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153] placeholder:text-[#64748B]/70 focus:border-[#0D9EAA] focus:outline-none"
                   />
                   <select
+                    value={categoryFilter}
+                    onChange={(e) =>
+                      setCategoryFilter(e.target.value as 'all' | IssueCategory)
+                    }
+                    aria-label="Filter by category"
+                    className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
+                  >
+                    <option value="all">All categories</option>
+                    <option value="hardware">Hardware Issue</option>
+                    <option value="software">Software Issue</option>
+                  </select>
+                  <select
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value as 'all' | IssueStatus)}
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value as 'all' | IssueStatus)
+                    }
                     aria-label="Filter by issue status"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153] focus:border-[#0D9EAA] focus:outline-none"
                   >
                     <option value="all">All statuses</option>
                     <option value="open">Open</option>
@@ -556,12 +676,12 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                 </div>
 
                 {isFaculty ? (
-                  <label className="flex items-center gap-2 text-xs text-slate-600">
+                  <label className="flex items-center gap-2 text-xs text-[#64748B]">
                     <input
                       type="checkbox"
                       checked={facultyOnlyFilter}
                       onChange={(e) => setFacultyOnlyFilter(e.target.checked)}
-                      className="rounded border-slate-300 text-blue-600"
+                      className="rounded border-[#E2EAF3] text-[#0D9EAA]"
                     />
                     <span>Show only Faculty-reported issues</span>
                   </label>
@@ -576,10 +696,10 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     {isFaculty ? 'Reported Issues' : 'Laboratory Issue Queue'}
                   </CardTitle>
                   <CardDescription>
-                    Select an issue to view details and progress.
+                    Select an issue to inspect category, diagnostics, and approvals.
                   </CardDescription>
                 </div>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                <span className="rounded-md bg-[#F3F7FC] px-2 py-0.5 text-xs font-medium text-[#64748B]">
                   {filteredIssues.length}
                 </span>
               </CardHeader>
@@ -588,11 +708,11 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                   <div className="p-5">
                     <EmptyState
                       title="No issues match your filters"
-                      description="Clear search or status filters to view laboratory issues."
+                      description="Clear search or category/status filters to view laboratory issues."
                     />
                   </div>
                 ) : (
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-[#E2EAF3]">
                     {filteredIssues.map((issue) => {
                       const isSelected = selectedIssue?.id === issue.id
                       const statusMeta = STATUS_STYLES[issue.status]
@@ -600,25 +720,32 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         <li key={issue.id}>
                           <button
                             type="button"
-                            onClick={() => setSelectedIssueId(issue.id)}
+                            onClick={() => setSelectedIssueIdOverride(issue.id)}
                             className={`w-full cursor-pointer px-5 py-3.5 text-left transition-colors ${
-                              isSelected ? 'bg-blue-50/60' : 'hover:bg-slate-50/70'
+                              isSelected ? 'bg-[#E6F7F8]/55' : 'hover:bg-[#F3F7FC]'
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-semibold text-[#123F68]">
-                                {issue.computerId}
-                              </span>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs font-semibold text-[#123F68]">
+                                  {issue.computerId}
+                                </span>
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${CATEGORY_STYLES[issue.category]}`}
+                                >
+                                  {formatCategoryLabel(issue.category)}
+                                </span>
+                              </div>
                               <span
                                 className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${statusMeta.className}`}
                               >
                                 {statusMeta.label}
                               </span>
                             </div>
-                            <p className="mt-1 text-sm font-medium text-slate-900">
+                            <p className="mt-1 text-sm font-medium text-[#183153]">
                               {issue.title}
                             </p>
-                            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
                               <span>{issue.labName}</span>
                               <span
                                 className={`rounded-full px-2 py-0.5 font-medium capitalize ${PRIORITY_STYLES[issue.priority]}`}
@@ -636,7 +763,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
             </Card>
           </div>
 
-          {/* Right: Issue Details, Diagnostic Evidence & Approval Workflow */}
+          {/* Right: Issue Details, Diagnostic Simulation & Approval Workflow */}
           <div className="xl:col-span-7">
             {selectedIssue ? (
               <Card>
@@ -645,6 +772,11 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-[#123F68]">
                         {selectedIssue.computerId}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${CATEGORY_STYLES[selectedIssue.category]}`}
+                      >
+                        {formatCategoryLabel(selectedIssue.category)}
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${PRIORITY_STYLES[selectedIssue.priority]}`}
@@ -671,12 +803,12 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                 <CardContent className="space-y-6">
                   {/* Description & Progress Track */}
                   <div>
-                    <p className="text-sm leading-6 text-slate-700">
+                    <p className="text-sm leading-6 text-[#183153]">
                       {selectedIssue.description}
                     </p>
 
-                    <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                      <p className="text-[length:var(--font-2xs)] font-semibold uppercase tracking-wider text-slate-500">
+                    <div className="mt-4 rounded-lg border border-[#E2EAF3] bg-[#F8FBFF] p-3">
+                      <p className="text-[length:var(--font-2xs)] font-semibold uppercase tracking-wider text-[#64748B]">
                         Issue Progress
                       </p>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-1.5">
@@ -708,11 +840,11 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
 
                   {/* Role-permitted Status & Assignment controls (Technician + Super Admin only) */}
                   {!isFaculty ? (
-                    <div className="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#E2EAF3] bg-[#F8FBFF] p-4 sm:grid-cols-2">
                       <div>
                         <label
                           htmlFor="issue-status-select"
-                          className="block text-xs font-semibold text-slate-700"
+                          className="block text-xs font-semibold text-[#183153]"
                         >
                           Update Issue Status
                         </label>
@@ -725,10 +857,10 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                               selectedIssue.id,
                               e.target.value as IssueStatus,
                               roleLabel,
-                              roleLabel,
+                              actorName,
                             )
                           }
-                          className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                          className="mt-1.5 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs font-medium text-[#183153]"
                         >
                           <option value="open">Open</option>
                           <option value="assigned">Assigned</option>
@@ -742,7 +874,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         <div>
                           <label
                             htmlFor="issue-assignee-select"
-                            className="block text-xs font-semibold text-slate-700"
+                            className="block text-xs font-semibold text-[#183153]"
                           >
                             Assign Lab Technician
                           </label>
@@ -756,11 +888,11 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                                   selectedIssue.id,
                                   e.target.value,
                                   roleLabel,
-                                  'A. Sharma',
+                                  actorName,
                                 )
                               }
                             }}
-                            className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                            className="mt-1.5 w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs font-medium text-[#183153]"
                           >
                             <option value="">Unassigned</option>
                             {technicians.map((tech) => (
@@ -772,10 +904,10 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         </div>
                       ) : (
                         <div className="flex flex-col justify-end">
-                          <p className="text-xs font-semibold text-slate-700">
+                          <p className="text-xs font-semibold text-[#183153]">
                             Assigned Technician
                           </p>
-                          <p className="mt-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                          <p className="mt-1.5 rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#64748B]">
                             {selectedIssue.assignedToName ?? 'Unassigned'}
                           </p>
                         </div>
@@ -783,44 +915,66 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                     </div>
                   ) : null}
 
-                  {/* Diagnostic Evidence & Suggested Solutions */}
-                  <div className="space-y-3 rounded-lg border border-slate-200 p-4">
+                  {/* Diagnostic Evidence & Simulated AI Processing States */}
+                  <div className="space-y-3 rounded-lg border border-[#E2EAF3] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h4 className="text-sm font-semibold text-slate-900">
+                        <h4 className="text-sm font-semibold text-[#183153]">
                           Diagnostic Evidence &amp; Advisory Solution
                         </h4>
-                        <p className="text-xs text-slate-500">
-                          Rule-based prototype evaluation (advisory guidance only).
+                        <p className="text-xs text-[#64748B]">
+                          Simulated AI diagnostic states &amp; rule-based evaluation (advisory guidance only — no real remote execution).
                         </p>
                       </div>
 
                       {!isFaculty ? (
-                        <button
-                          type="button"
-                          disabled={isMutating}
-                          onClick={() =>
-                            void runRuleDiagnostic(
-                              selectedIssue.id,
-                              roleLabel,
-                              roleLabel,
-                            )
-                          }
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                        >
-                          <RefreshCwIcon className="h-3.5 w-3.5" />
-                          <span>
-                            {selectedIssue.diagnostic
-                              ? 'Re-run Demo Diagnostics'
-                              : 'Run Demo Diagnostics'}
-                          </span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => void handleRunDiagnostics(selectedIssue)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2EAF3] bg-white px-3 py-1.5 text-xs font-medium text-[#183153] hover:bg-[#F3F7FC] disabled:opacity-60"
+                          >
+                            <RefreshCwIcon className="h-3.5 w-3.5" />
+                            <span>
+                              {selectedIssue.diagnostic
+                                ? 'Re-run Demo Diagnostics'
+                                : 'Run Demo Diagnostics'}
+                            </span>
+                          </button>
+
+                          {selectedIssue.diagnostic ? (
+                            <select
+                              aria-label="Simulated AI diagnostic processing state"
+                              value={selectedIssue.diagnostic.processingState}
+                              disabled={isMutating}
+                              onChange={(e) =>
+                                void updateDiagnosticState(
+                                  selectedIssue.id,
+                                  e.target.value as DiagnosticProcessingState,
+                                  roleLabel,
+                                  actorName,
+                                )
+                              }
+                              className="rounded-lg border border-[#E2EAF3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#123F68]"
+                            >
+                              {DIAGNOSTIC_STATES.map((stateLabel) => (
+                                <option key={stateLabel} value={stateLabel}>
+                                  State: {stateLabel} (Sim.)
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
 
                     {selectedIssue.diagnostic ? (
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-[#123F68]/10 px-2.5 py-0.5 text-xs font-semibold text-[#123F68]">
+                            State: {selectedIssue.diagnostic.processingState} (Simulated)
+                          </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                               CONFIDENCE_STYLES[selectedIssue.diagnostic.confidence]
@@ -838,14 +992,25 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                               Hardware Inspection Flagged
                             </span>
                           ) : null}
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-[#64748B]">
                             Evaluated {selectedIssue.diagnostic.evaluatedAt}
                           </span>
                         </div>
 
-                        <p className="text-xs font-medium text-slate-800">
+                        <p className="text-xs font-medium text-[#183153]">
                           {selectedIssue.diagnostic.summary}
                         </p>
+
+                        <div className="grid grid-cols-1 gap-2 rounded-md border border-[#E2EAF3] bg-[#F8FBFF] p-3 text-xs sm:grid-cols-2">
+                          <p className="text-[#183153]">
+                            <span className="font-semibold">Suggested Cause:</span>{' '}
+                            {selectedIssue.diagnostic.suggestedCause}
+                          </p>
+                          <p className="text-[#123F68]">
+                            <span className="font-semibold">Approval Requirement:</span>{' '}
+                            {selectedIssue.diagnostic.approvalRequirement}
+                          </p>
+                        </div>
 
                         {selectedIssue.diagnostic.insufficientEvidenceReason ? (
                           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
@@ -855,22 +1020,22 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         ) : null}
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="rounded-md bg-slate-50 p-3">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          <div className="rounded-md bg-[#F3F7FC] p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                               Collected Evidence
                             </p>
-                            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-[#183153]">
                               {selectedIssue.diagnostic.evidence.map((ev) => (
                                 <li key={ev}>{ev}</li>
                               ))}
                             </ul>
                           </div>
 
-                          <div className="rounded-md bg-slate-50 p-3">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          <div className="rounded-md bg-[#F3F7FC] p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                               Suggested Troubleshooting Steps
                             </p>
-                            <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-slate-700">
+                            <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-[#183153]">
                               {selectedIssue.diagnostic.suggestedSteps.map((step) => (
                                 <li key={step}>{step}</li>
                               ))}
@@ -879,106 +1044,131 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         </div>
                       </div>
                     ) : (
-                      <p className="rounded-md bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                      <p className="rounded-md bg-[#F3F7FC] px-3 py-2.5 text-xs text-[#64748B]">
                         {isFaculty
                           ? 'A Lab Technician has not evaluated diagnostic evidence for this issue yet.'
-                          : 'No diagnostic evaluation recorded yet. Click "Run Demo Diagnostics" to generate rule-based advisory findings.'}
+                          : 'No diagnostic evaluation recorded yet. Click "Run Demo Diagnostics" to generate rule-based advisory findings and notify the assigned lab technician.'}
                       </p>
                     )}
                   </div>
 
-                  {/* Repair Approval Workflow */}
+                  {/* Repair Approval Workflow — Role & Category Enforced */}
                   {selectedIssue.repairRequest ? (
-                    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h4 className="text-sm font-semibold text-[#183153]">
-                            Repair Approval Status
-                          </h4>
-                          <p className="text-xs text-[#64748B]">
-                            Requested by {selectedIssue.repairRequest.requestedByName} on{' '}
-                            {selectedIssue.repairRequest.requestedAt}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                            APPROVAL_STYLES[selectedIssue.repairRequest.status].className
-                          }`}
-                        >
-                          {APPROVAL_STYLES[selectedIssue.repairRequest.status].label}
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-800">
-                        <span className="font-semibold">Proposed action:</span>{' '}
-                        {selectedIssue.repairRequest.proposedAction}
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        <span className="font-semibold">Estimated impact:</span>{' '}
-                        {selectedIssue.repairRequest.estimatedImpact}
-                      </p>
-
-                      {selectedIssue.repairRequest.reviewNote ? (
-                        <p className="rounded-md bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-inset ring-slate-200">
-                          <span className="font-semibold">Reviewer note:</span>{' '}
-                          {selectedIssue.repairRequest.reviewNote}
-                        </p>
-                      ) : null}
-
-                      {isSuperAdmin &&
-                      selectedIssue.repairRequest.status === 'pending' ? (
-                        <div className="space-y-2 border-t border-slate-200 pt-3">
-                          <input
-                            type="text"
-                            value={reviewNote}
-                            onChange={(e) => setReviewNote(e.target.value)}
-                            placeholder="Add Super Admin approval or rejection note..."
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              disabled={isMutating}
-                              onClick={() =>
-                                void handleRepairDecision(
-                                  selectedIssue.repairRequest!.id,
-                                  selectedIssue.computerId,
-                                  'approved',
-                                )
-                              }
-                              className="cursor-pointer rounded-lg bg-[#16A36A] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                    (() => {
+                      const req = selectedIssue.repairRequest!
+                      const canDecide = canRoleApproveIssueCategory(
+                        roleLabel,
+                        selectedIssue.category,
+                      )
+                      return (
+                        <div className="space-y-3 rounded-lg border border-[#E2EAF3] bg-[#F8FBFF] p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h4 className="text-sm font-semibold text-[#183153]">
+                                Repair Approval Status (
+                                {getApprovalAuthorityLabel(selectedIssue.category)})
+                              </h4>
+                              <p className="text-xs text-[#64748B]">
+                                Requested by {req.requestedByName} ({req.requestedByRole}) on{' '}
+                                {req.requestedAt}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                APPROVAL_STYLES[req.status].className
+                              }`}
                             >
-                              Approve Repair Request
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isMutating}
-                              onClick={() =>
-                                void handleRepairDecision(
-                                  selectedIssue.repairRequest!.id,
-                                  selectedIssue.computerId,
-                                  'rejected',
-                                )
-                              }
-                              className="cursor-pointer rounded-lg border border-[#DC4545]/30 bg-[#DC4545]/10 px-3.5 py-1.5 text-xs font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
-                            >
-                              Reject Request
-                            </button>
+                              {APPROVAL_STYLES[req.status].label}
+                            </span>
                           </div>
+
+                          <p className="text-xs text-[#183153]">
+                            <span className="font-semibold">Proposed action:</span>{' '}
+                            {req.proposedAction}
+                          </p>
+                          <p className="text-xs text-[#64748B]">
+                            <span className="font-semibold">Estimated impact:</span>{' '}
+                            {req.estimatedImpact}
+                          </p>
+
+                          {req.reviewedByName ? (
+                            <p className="text-xs font-medium text-[#183153]">
+                              Reviewed by {req.reviewedByName} ({req.reviewedByRole}) on{' '}
+                              {req.reviewedAt}
+                            </p>
+                          ) : null}
+
+                          {req.reviewNote ? (
+                            <p className="rounded-md bg-white px-3 py-2 text-xs text-[#183153] ring-1 ring-inset ring-[#E2EAF3]">
+                              <span className="font-semibold">Reviewer note:</span>{' '}
+                              {req.reviewNote}
+                            </p>
+                          ) : null}
+
+                          {req.status === 'pending' ? (
+                            canDecide ? (
+                              <div className="space-y-2 border-t border-[#E2EAF3] pt-3">
+                                <input
+                                  type="text"
+                                  value={reviewNote}
+                                  onChange={(e) => setReviewNote(e.target.value)}
+                                  placeholder={`Add ${roleLabel} approval or rejection note...`}
+                                  className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153]"
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isMutating}
+                                    onClick={() =>
+                                      void handleRepairDecision(
+                                        req.id,
+                                        selectedIssue.computerId,
+                                        'approved',
+                                      )
+                                    }
+                                    className="cursor-pointer rounded-lg bg-[#16A36A] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                                  >
+                                    Approve Repair Request
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isMutating}
+                                    onClick={() =>
+                                      void handleRepairDecision(
+                                        req.id,
+                                        selectedIssue.computerId,
+                                        'rejected',
+                                      )
+                                    }
+                                    className="cursor-pointer rounded-lg border border-[#DC4545]/30 bg-[#DC4545]/10 px-3.5 py-1.5 text-xs font-medium text-[#DC4545] hover:bg-[#DC4545]/15"
+                                  >
+                                    Reject Request
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="rounded-md border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#64748B]">
+                                {renderPermissionHint(selectedIssue.category)}
+                              </p>
+                            )
+                          ) : null}
                         </div>
-                      ) : null}
-                    </div>
-                  ) : isTechnician ? (
+                      )
+                    })()
+                  ) : !isFaculty ? (
                     <form
                       onSubmit={(e) => void handleSubmitRepairRequest(e)}
-                      className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4"
+                      className="space-y-3 rounded-lg border border-[#E2EAF3] bg-[#F8FBFF] p-4"
                     >
                       <div>
-                        <h4 className="text-sm font-semibold text-slate-900">
-                          Submit Repair Approval Request
+                        <h4 className="text-sm font-semibold text-[#183153]">
+                          Submit Repair Approval Request (
+                          {formatCategoryLabel(selectedIssue.category)})
                         </h4>
-                        <p className="text-xs text-slate-500">
-                          Request Super Admin sign-off before carrying out physical or workstation repair steps.
+                        <p className="text-xs text-[#64748B]">
+                          {selectedIssue.category === 'hardware'
+                            ? 'Hardware Issue requests notify Super Admin for required sign-off.'
+                            : 'Software Issue requests notify the assigned Lab Technician and Faculty for single-role approval.'}
                         </p>
                       </div>
                       <input
@@ -986,22 +1176,22 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         required
                         value={proposedAction}
                         onChange={(e) => setProposedAction(e.target.value)}
-                        placeholder="Proposed repair action (e.g., Replace patch lead and verify port)"
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                        placeholder="Proposed repair action (e.g., Replace patch lead or update software baseline)"
+                        className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153]"
                       />
                       <input
                         type="text"
                         value={estimatedImpact}
                         onChange={(e) => setEstimatedImpact(e.target.value)}
                         placeholder="Estimated downtime / impact (e.g., 15 mins between classes)"
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                        className="w-full rounded-lg border border-[#E2EAF3] bg-white px-3 py-2 text-xs text-[#183153]"
                       />
                       <button
                         type="submit"
                         disabled={isMutating}
                         className="ui-control cursor-pointer bg-[#0D9EAA] px-3.5 text-xs font-semibold text-white hover:bg-[#0A848F] disabled:opacity-60"
                       >
-                        Request Super Admin Approval
+                        Request {getApprovalAuthorityLabel(selectedIssue.category)} Approval
                       </button>
                     </form>
                   ) : null}

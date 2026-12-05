@@ -30,6 +30,14 @@ export const PROTOTYPE_DEMO_SEED_USERS = {
     fullName: 'R. Nair',
     email: 'r.nair@inframind.edu',
     username: 'technician',
+    assignedLabId: 'lab-cs-101',
+    demoPasscode: 'InfraTech#2026',
+  },
+  secondLabTechnician: {
+    fullName: 'K. Patel',
+    email: 'k.patel@inframind.edu',
+    username: 'kpatel.tech',
+    assignedLabId: 'lab-se-302',
     demoPasscode: 'InfraTech#2026',
   },
 } as const

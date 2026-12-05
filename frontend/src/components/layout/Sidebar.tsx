@@ -15,6 +15,7 @@ import {
 interface SidebarProps {
   role: RoleConfig
   displayName: string
+  assignedLabLabel?: string
   isCollapsed: boolean
   isMobileOpen: boolean
   onToggleCollapse: () => void
@@ -25,6 +26,7 @@ interface SidebarProps {
 export function Sidebar({
   role,
   displayName,
+  assignedLabLabel,
   isCollapsed,
   isMobileOpen,
   onToggleCollapse,
@@ -132,12 +134,24 @@ export function Sidebar({
               <p className="truncate text-[length:var(--font-2xs)] text-slate-300">
                 {role.label}
               </p>
+              {assignedLabLabel ? (
+                <p
+                  className="mt-0.5 truncate text-[10px] font-medium text-[#7AE8F2]"
+                  title={`Assigned Laboratory: ${assignedLabLabel}`}
+                >
+                  Lab: {assignedLabLabel}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : (
           <div
             className="flex justify-center py-1"
-            title={`${displayName} (${role.label})`}
+            title={
+              assignedLabLabel
+                ? `${displayName} (${role.label} · ${assignedLabLabel})`
+                : `${displayName} (${role.label})`
+            }
           >
             <UserCircleIcon className="h-5 w-5 text-[#0D9EAA]" />
           </div>
