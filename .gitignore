@@ -1,8 +1,12 @@
 node_modules/
-dist/
-*.local
-.DS_Store
-Thumbs.db
+.venv/
+venv/
+__pycache__/
 .env
 .env.*
 !.env.example
+dist/
+build/
+*.db
+*.sqlite
+*.sqlite3
