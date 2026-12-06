@@ -1,0 +1,1 @@
+"""INFRAMIND AI prototype backend."""

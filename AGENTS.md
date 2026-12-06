@@ -4,7 +4,7 @@
 Campus-Lab-AI helps authorized campus staff monitor laboratory computers, understand system issues, coordinate troubleshooting, and assist with repairs. The only application roles are Super Admin, Lab Technician, and Faculty. Do not add IT Administrator or student accounts.
 
 ## Approved technical decisions
-The frontend uses React, TypeScript, Vite, Tailwind CSS, React Router, selective shadcn/ui components when needed, and npm. SQLite is the approved database for the initial local backend prototype. The backend prototype has not started. Do not introduce Docker, backend implementation, authentication, AI provider integration, or monitoring agents during initialization.
+The frontend uses React, TypeScript, Vite, Tailwind CSS, React Router, selective shadcn/ui components when needed, and npm. The backend uses Python 3.12, FastAPI, SQLite, SQLAlchemy, and Pydantic for the competition prototype. Telemetry and rule-based diagnosis are simulated. Do not introduce Docker, production deployment, real endpoint monitoring, remote repairs, or external AI providers unless approved by the project owner.
 
 ## Agent responsibilities
 - Codex is lead engineer and orchestrator for repository setup, architecture, documentation, backend and AI work in authorized phases, integration, and final review.

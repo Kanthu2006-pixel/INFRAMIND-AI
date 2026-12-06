@@ -160,7 +160,7 @@ export function Header({
           </div>
         </div>
 
-        {/* Right: compact date, prototype role switcher, notifications center, profile */}
+        {/* Right: compact date, role login selector, notifications center, profile */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <span className="hidden h-[var(--control-h)] items-center gap-1.5 rounded-lg border border-[#E2EAF3] bg-[#F3F7FC] px-2.5 text-[length:var(--font-xs)] font-medium text-[#183153] lg:inline-flex">
             <CalendarIcon className="h-3.5 w-3.5 text-[#0D9EAA]" />
@@ -177,8 +177,8 @@ export function Header({
             </label>
             <select
               id="prototype-role-select"
-              aria-label="Prototype role switcher"
-              title="Prototype role switcher (demo only)"
+              aria-label="Switch role (sign-in required)"
+              title="Switching roles signs out and requires login"
               value={role.id}
               onChange={(event) => handleRoleChange(event.target.value as RoleId)}
               className="max-w-[7.25rem] cursor-pointer truncate bg-transparent text-[length:var(--font-xs)] font-semibold text-[#183153] focus:outline-none sm:max-w-none"
@@ -497,7 +497,7 @@ export function Header({
 
                 <div className="border-t border-[#E2EAF3] bg-[#F8FBFF] px-4 py-2 text-[10px] text-[#64748B]">
                   In-app routing active · Grouping window:{' '}
-                  {dataset?.settings.commonIssueGroupWindowMinutes ?? 120}m · Gmail: Pending backend integration.
+                  {dataset?.settings.commonIssueGroupWindowMinutes ?? 120}m · Email: {dataset?.settings.gmailIntegrationStatus === 'configured' ? 'SMTP configured' : 'disabled'}.
                 </div>
               </div>
             ) : null}

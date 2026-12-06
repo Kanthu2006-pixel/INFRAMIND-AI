@@ -17,10 +17,10 @@ export function SuperAdminSignupPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError(null)
-    const result = registerSuperAdmin({
+    const result = await registerSuperAdmin({
       fullName,
       email,
       username,

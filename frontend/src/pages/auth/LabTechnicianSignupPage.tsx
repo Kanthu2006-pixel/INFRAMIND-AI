@@ -30,7 +30,7 @@ export function LabTechnicianSignupPage() {
       return
     }
 
-    const result = registerLabTechnician({
+    const result = await registerLabTechnician({
       fullName,
       email,
       username,

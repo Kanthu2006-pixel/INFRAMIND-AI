@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getActiveNavItem, getRoleFromPathname } from '../../config/navigation'
 import { useAuth } from '../../context/useAuth'
 import { useLabData } from '../../context/useLabData'
@@ -23,12 +23,15 @@ const DEFAULT_DISPLAY_NAMES = {
 export function AppShell({ children }: AppShellProps) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { session, switchRolePreview, logout } = useAuth()
+  const { session, logout } = useAuth()
   const { dataset } = useLabData()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
   const currentRole = getRoleFromPathname(location.pathname)
+  if (!session || session.isPrototypePreview || session.roleId !== currentRole.id) {
+    return <Navigate to={`/login/${currentRole.id}`} replace />
+  }
   const activeNavItem = getActiveNavItem(currentRole, location.pathname)
 
   const displayName =
@@ -82,9 +85,9 @@ export function AppShell({ children }: AppShellProps) {
           assignedLabId={assignedLabId}
           assignedLabCode={assignedLab?.code}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-          onSwitchRole={(roleId, targetPath) => {
-            switchRolePreview(roleId)
-            navigate(targetPath)
+          onSwitchRole={(roleId) => {
+            logout()
+            navigate(`/login/${roleId}`)
           }}
         />
 

@@ -262,8 +262,8 @@ export interface AppNotification {
   physicalInspectionStatus?: PhysicalInspectionStatus
   createdAt: string
   isRead: boolean
-  /** Email delivery (Gmail) is pending backend/email-service integration. */
-  emailDeliveryStatus: 'pending_backend_integration'
+  /** Email delivery status is returned by the backend SMTP adapter. */
+  emailDeliveryStatus: 'pending_backend_integration' | 'disabled_not_configured' | 'sent' | 'failed'
 }
 
 export interface DetectionThresholds {
@@ -280,8 +280,8 @@ export interface PrototypeSettings {
   commonIssueGroupWindowMinutes: number
   detectionThresholds: DetectionThresholds
   compactTablesByDefault: boolean
-  /** Backend email / Gmail notification transport is not active in frontend-only mode. */
-  gmailIntegrationStatus: 'pending_backend_integration'
+  /** Backend SMTP is disabled until server-side credentials are configured. */
+  gmailIntegrationStatus: 'pending_backend_integration' | 'disabled_not_configured' | 'configured'
   updatedAt: string
 }
 

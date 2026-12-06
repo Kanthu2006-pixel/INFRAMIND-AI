@@ -8,7 +8,7 @@ export interface AuthContextValue {
     roleId: RoleId,
     identifier: string,
     password: string,
-  ) => AuthResult
+  ) => Promise<AuthResult>
   registerSuperAdmin: (input: {
     fullName: string
     email: string
@@ -16,7 +16,7 @@ export interface AuthContextValue {
     password: string
     confirmPassword: string
     setupCode: string
-  }) => AuthResult
+  }) => Promise<AuthResult>
   registerLabTechnician: (input: {
     fullName: string
     email: string
@@ -24,9 +24,8 @@ export interface AuthContextValue {
     assignedLabId: string
     password: string
     confirmPassword: string
-  }) => AuthResult
+  }) => Promise<AuthResult>
   updateAccountAssignedLab: (emailOrName: string, assignedLabId: string) => void
-  switchRolePreview: (roleId: RoleId) => void
   logout: () => void
 }
 

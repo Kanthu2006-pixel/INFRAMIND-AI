@@ -1,438 +1,111 @@
-import { useCallback, useState, type ReactNode } from 'react'
-import {
-  FACULTY_SHARED_CREDENTIALS,
-  PROTOTYPE_DEMO_SEED_USERS,
-  SUPER_ADMIN_SETUP_CODE,
-} from '../config/authConfig'
-import type {
-  AuthResult,
-  PrototypeSession,
-  RegisteredPrototypeAccount,
-} from '../types/auth'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { apiRequest } from '../services/apiClient'
+import { ACCESS_TOKEN_KEY, AUTH_SESSION_KEY } from '../services/apiClient'
+import type { AuthResult, PrototypeSession } from '../types/auth'
 import type { RoleId } from '../types/navigation'
 import { AuthContext } from './useAuth'
 
-const SESSION_KEY = 'inframind_prototype_session_v1'
-const ACCOUNTS_KEY = 'inframind_prototype_accounts_v1'
-
-/**
- * Non-cryptographic deterministic demo verifier so plaintext passwords
- * are never written to localStorage in this frontend prototype.
- */
-function demoDigest(value: string): string {
-  let hash = 2166136261
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return `demo-${(hash >>> 0).toString(16)}`
+interface AuthResponse {
+  accessToken: string
+  user: { id: string; name: string; username: string; email: string; role: string; assignedLabId?: string | null }
 }
 
-const DEFAULT_ACCOUNTS: readonly RegisteredPrototypeAccount[] = [
-  {
-    id: 'AUTH-SA-1',
-    roleId: 'super-admin',
-    fullName: PROTOTYPE_DEMO_SEED_USERS.superAdmin.fullName,
-    email: PROTOTYPE_DEMO_SEED_USERS.superAdmin.email,
-    username: PROTOTYPE_DEMO_SEED_USERS.superAdmin.username,
-    verifier: demoDigest(PROTOTYPE_DEMO_SEED_USERS.superAdmin.demoPasscode),
-    createdAt: '2026-12-01',
-  },
-  {
-    id: 'AUTH-LT-1',
-    roleId: 'lab-technician',
-    fullName: PROTOTYPE_DEMO_SEED_USERS.labTechnician.fullName,
-    email: PROTOTYPE_DEMO_SEED_USERS.labTechnician.email,
-    username: PROTOTYPE_DEMO_SEED_USERS.labTechnician.username,
-    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
-    verifier: demoDigest(PROTOTYPE_DEMO_SEED_USERS.labTechnician.demoPasscode),
-    createdAt: '2026-12-01',
-  },
-  {
-    id: 'AUTH-LT-2',
-    roleId: 'lab-technician',
-    fullName: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.fullName,
-    email: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.email,
-    username: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.username,
-    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.assignedLabId,
-    verifier: demoDigest(PROTOTYPE_DEMO_SEED_USERS.secondLabTechnician.demoPasscode),
-    createdAt: '2026-12-01',
-  },
-]
-
-function migrateAccount(account: RegisteredPrototypeAccount): RegisteredPrototypeAccount {
-  if (account.roleId !== 'lab-technician') return account
-  if (account.assignedLabId) return account
-  return {
-    ...account,
-    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
-  }
-}
-
-function loadAccounts(): RegisteredPrototypeAccount[] {
+function readSession(): PrototypeSession | null {
   try {
-    const raw = window.localStorage.getItem(ACCOUNTS_KEY)
-    if (!raw) return [...DEFAULT_ACCOUNTS]
-    const parsed = JSON.parse(raw) as RegisteredPrototypeAccount[]
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return [...DEFAULT_ACCOUNTS]
-    }
-    const migrated = parsed.map(migrateAccount)
-    for (const seed of DEFAULT_ACCOUNTS) {
-      if (
-        !migrated.some(
-          (item) => item.username.toLowerCase() === seed.username.toLowerCase(),
-        )
-      ) {
-        migrated.push(seed)
-      }
-    }
-    return migrated
-  } catch {
-    return [...DEFAULT_ACCOUNTS]
-  }
-}
-
-function saveAccounts(accounts: RegisteredPrototypeAccount[]): void {
-  try {
-    window.localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts))
-  } catch {
-    // Ignore storage quota errors in prototype mode
-  }
-}
-
-function loadSession(): PrototypeSession | null {
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as PrototypeSession
-    if (parsed.roleId === 'lab-technician' && !parsed.assignedLabId) {
-      return {
-        ...parsed,
-        assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
-      }
-    }
-    return parsed
+    const token = window.localStorage.getItem(ACCESS_TOKEN_KEY)
+    const value = window.localStorage.getItem(AUTH_SESSION_KEY)
+    const session = value ? JSON.parse(value) as PrototypeSession : null
+    return token && session && !session.isPrototypePreview ? session : null
   } catch {
     return null
   }
 }
 
-function saveSession(session: PrototypeSession | null): void {
-  try {
-    if (!session) {
-      window.localStorage.removeItem(SESSION_KEY)
-    } else {
-      window.localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-    }
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-const PREVIEW_USERS: Record<
-  RoleId,
-  { displayName: string; username: string; email?: string; assignedLabId?: string }
-> = {
-  'super-admin': {
-    displayName: PROTOTYPE_DEMO_SEED_USERS.superAdmin.fullName,
-    username: PROTOTYPE_DEMO_SEED_USERS.superAdmin.username,
-    email: PROTOTYPE_DEMO_SEED_USERS.superAdmin.email,
-  },
-  'lab-technician': {
-    displayName: PROTOTYPE_DEMO_SEED_USERS.labTechnician.fullName,
-    username: PROTOTYPE_DEMO_SEED_USERS.labTechnician.username,
-    email: PROTOTYPE_DEMO_SEED_USERS.labTechnician.email,
-    assignedLabId: PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId,
-  },
-  faculty: {
-    displayName: FACULTY_SHARED_CREDENTIALS.displayName,
-    username: FACULTY_SHARED_CREDENTIALS.username,
-  },
+function roleId(role: string): RoleId {
+  if (role === 'Super Admin') return 'super-admin'
+  if (role === 'Lab Technician') return 'lab-technician'
+  return 'faculty'
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<PrototypeSession | null>(() => loadSession())
-  const [accounts, setAccounts] = useState<RegisteredPrototypeAccount[]>(() =>
-    loadAccounts(),
-  )
+  const [session, setSession] = useState<PrototypeSession | null>(readSession)
 
-  const commitSession = useCallback((next: PrototypeSession | null) => {
+  const commitSession = useCallback((next: PrototypeSession | null, token?: string) => {
     setSession(next)
-    saveSession(next)
+    if (next && token) window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(next))
+    else window.localStorage.removeItem(AUTH_SESSION_KEY)
+    if (token) window.localStorage.setItem(ACCESS_TOKEN_KEY, token)
+    else window.localStorage.removeItem(ACCESS_TOKEN_KEY)
   }, [])
 
-  const loginWithRole = useCallback(
-    (roleId: RoleId, identifier: string, password: string): AuthResult => {
-      const normalized = identifier.trim().toLowerCase()
-      if (!normalized || !password) {
-        return { ok: false, error: 'Enter both username or email and password.' }
-      }
-
-      if (roleId === 'faculty') {
-        if (
-          normalized === FACULTY_SHARED_CREDENTIALS.username.toLowerCase() &&
-          password === FACULTY_SHARED_CREDENTIALS.password
-        ) {
-          commitSession({
-            roleId: 'faculty',
-            displayName: FACULTY_SHARED_CREDENTIALS.displayName,
-            username: FACULTY_SHARED_CREDENTIALS.username,
-            isPrototypePreview: false,
-            signedInAt: new Date().toISOString(),
-          })
-          return { ok: true }
-        }
-        return {
-          ok: false,
-          error: 'Invalid shared Faculty demonstration credentials.',
-        }
-      }
-
-      const matched = accounts.find(
-        (acc) =>
-          acc.roleId === roleId &&
-          (acc.username.toLowerCase() === normalized ||
-            acc.email.toLowerCase() === normalized),
-      )
-
-      if (!matched || matched.verifier !== demoDigest(password)) {
-        return {
-          ok: false,
-          error: 'Invalid username/email or password for the selected role.',
-        }
-      }
-
-      const assignedLabId =
-        roleId === 'lab-technician'
-          ? matched.assignedLabId ||
-            PROTOTYPE_DEMO_SEED_USERS.labTechnician.assignedLabId
-          : undefined
-
-      commitSession({
-        roleId,
-        displayName: matched.fullName,
-        username: matched.username,
-        email: matched.email,
-        assignedLabId,
-        isPrototypePreview: false,
-        signedInAt: new Date().toISOString(),
-      })
-      return { ok: true }
-    },
-    [accounts, commitSession],
-  )
-
-  const registerSuperAdmin = useCallback(
-    (input: {
-      fullName: string
-      email: string
-      username: string
-      password: string
-      confirmPassword: string
-      setupCode: string
-    }): AuthResult => {
-      if (input.setupCode.trim() !== SUPER_ADMIN_SETUP_CODE) {
-        return {
-          ok: false,
-          error: 'Invalid Super Admin setup/invitation code.',
-        }
-      }
-      if (
-        !input.fullName.trim() ||
-        !input.email.trim() ||
-        !input.username.trim()
-      ) {
-        return { ok: false, error: 'All registration fields are required.' }
-      }
-      if (input.password.length < 6) {
-        return {
-          ok: false,
-          error: 'Password must be at least 6 characters long.',
-        }
-      }
-      if (input.password !== input.confirmPassword) {
-        return { ok: false, error: 'Passwords do not match.' }
-      }
-
-      const normalizedUsername = input.username.trim().toLowerCase()
-      const normalizedEmail = input.email.trim().toLowerCase()
-      if (
-        accounts.some(
-          (a) =>
-            a.username.toLowerCase() === normalizedUsername ||
-            a.email.toLowerCase() === normalizedEmail,
-        )
-      ) {
-        return {
-          ok: false,
-          error: 'An account with this username or email already exists.',
-        }
-      }
-
-      const newAccount: RegisteredPrototypeAccount = {
-        id: `AUTH-SA-${Date.now()}`,
-        roleId: 'super-admin',
-        fullName: input.fullName.trim(),
-        email: input.email.trim(),
-        username: input.username.trim(),
-        verifier: demoDigest(input.password),
-        createdAt: new Date().toISOString().slice(0, 10),
-      }
-
-      const nextAccounts = [newAccount, ...accounts]
-      setAccounts(nextAccounts)
-      saveAccounts(nextAccounts)
-
-      commitSession({
-        roleId: 'super-admin',
-        displayName: newAccount.fullName,
-        username: newAccount.username,
-        email: newAccount.email,
-        isPrototypePreview: false,
-        signedInAt: new Date().toISOString(),
-      })
-      return { ok: true }
-    },
-    [accounts, commitSession],
-  )
-
-  const registerLabTechnician = useCallback(
-    (input: {
-      fullName: string
-      email: string
-      username: string
-      assignedLabId: string
-      password: string
-      confirmPassword: string
-    }): AuthResult => {
-      if (
-        !input.fullName.trim() ||
-        !input.email.trim() ||
-        !input.username.trim()
-      ) {
-        return { ok: false, error: 'All registration fields are required.' }
-      }
-      if (!input.assignedLabId.trim()) {
-        return {
-          ok: false,
-          error: 'Assigned Laboratory is required. Select exactly one laboratory.',
-        }
-      }
-      if (input.password.length < 6) {
-        return {
-          ok: false,
-          error: 'Password must be at least 6 characters long.',
-        }
-      }
-      if (input.password !== input.confirmPassword) {
-        return { ok: false, error: 'Passwords do not match.' }
-      }
-
-      const normalizedUsername = input.username.trim().toLowerCase()
-      const normalizedEmail = input.email.trim().toLowerCase()
-      if (
-        accounts.some(
-          (a) =>
-            a.username.toLowerCase() === normalizedUsername ||
-            a.email.toLowerCase() === normalizedEmail,
-        )
-      ) {
-        return {
-          ok: false,
-          error: 'An account with this username or campus email already exists.',
-        }
-      }
-
-      const newAccount: RegisteredPrototypeAccount = {
-        id: `AUTH-LT-${Date.now()}`,
-        roleId: 'lab-technician',
-        fullName: input.fullName.trim(),
-        email: input.email.trim(),
-        username: input.username.trim(),
-        assignedLabId: input.assignedLabId.trim(),
-        verifier: demoDigest(input.password),
-        createdAt: new Date().toISOString().slice(0, 10),
-      }
-
-      const nextAccounts = [newAccount, ...accounts]
-      setAccounts(nextAccounts)
-      saveAccounts(nextAccounts)
-
-      commitSession({
-        roleId: 'lab-technician',
-        displayName: newAccount.fullName,
-        username: newAccount.username,
-        email: newAccount.email,
-        assignedLabId: newAccount.assignedLabId,
-        isPrototypePreview: false,
-        signedInAt: new Date().toISOString(),
-      })
-      return { ok: true }
-    },
-    [accounts, commitSession],
-  )
-
-  const updateAccountAssignedLab = useCallback(
-    (emailOrName: string, assignedLabId: string) => {
-      const normalized = emailOrName.trim().toLowerCase()
-      const nextAccounts = accounts.map((acc) => {
-        if (
-          acc.roleId === 'lab-technician' &&
-          (acc.email.toLowerCase() === normalized ||
-            acc.fullName.toLowerCase() === normalized)
-        ) {
-          return { ...acc, assignedLabId }
-        }
-        return acc
-      })
-      setAccounts(nextAccounts)
-      saveAccounts(nextAccounts)
-
-      if (
-        session?.roleId === 'lab-technician' &&
-        (session.email?.toLowerCase() === normalized ||
-          session.displayName.toLowerCase() === normalized)
-      ) {
-        commitSession({ ...session, assignedLabId })
-      }
-    },
-    [accounts, commitSession, session],
-  )
-
-  const switchRolePreview = useCallback(
-    (roleId: RoleId) => {
-      const defaults = PREVIEW_USERS[roleId]
-      commitSession({
-        roleId,
-        displayName: defaults.displayName,
-        username: defaults.username,
-        email: defaults.email,
-        assignedLabId: defaults.assignedLabId,
-        isPrototypePreview: true,
-        signedInAt: new Date().toISOString(),
-      })
-    },
-    [commitSession],
-  )
-
-  const logout = useCallback(() => {
-    commitSession(null)
+  const acceptResponse = useCallback((response: AuthResponse) => {
+    const next: PrototypeSession = {
+      roleId: roleId(response.user.role),
+      displayName: response.user.name,
+      username: response.user.username,
+      email: response.user.email,
+      assignedLabId: response.user.assignedLabId ?? undefined,
+      isPrototypePreview: false,
+      signedInAt: new Date().toISOString(),
+    }
+    commitSession(next, response.accessToken)
   }, [commitSession])
 
-  return (
-    <AuthContext.Provider
-      value={{
-        session,
-        loginWithRole,
-        registerSuperAdmin,
-        registerLabTechnician,
-        updateAccountAssignedLab,
-        switchRolePreview,
-        logout,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  )
+  const loginWithRole = useCallback(async (selectedRole: RoleId, identifier: string, password: string): Promise<AuthResult> => {
+    if (!identifier.trim() || !password) return { ok: false, error: 'Enter both username or email and password.' }
+    try {
+      const role = selectedRole === 'super-admin' ? 'Super Admin' : selectedRole === 'lab-technician' ? 'Lab Technician' : 'Faculty'
+      const result = selectedRole === 'faculty'
+        ? await apiRequest<AuthResponse>('/auth/faculty-login', { method: 'POST', body: JSON.stringify({ username: identifier, password }) })
+        : await apiRequest<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password, role }) })
+      acceptResponse(result)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Unable to sign in.' }
+    }
+  }, [acceptResponse])
+
+  const registerSuperAdmin = useCallback(async (input: { fullName: string; email: string; username: string; password: string; confirmPassword: string; setupCode: string }): Promise<AuthResult> => {
+    if (input.password.length < 8) return { ok: false, error: 'Password must be at least 8 characters long.' }
+    if (input.password !== input.confirmPassword) return { ok: false, error: 'Passwords do not match.' }
+    try {
+      const result = await apiRequest<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ name: input.fullName, email: input.email, username: input.username, password: input.password, role: 'Super Admin', setupCode: input.setupCode, department: 'Campus Administration' }) })
+      acceptResponse(result)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Registration failed.' }
+    }
+  }, [acceptResponse])
+
+  const registerLabTechnician = useCallback(async (input: { fullName: string; email: string; username: string; assignedLabId: string; password: string; confirmPassword: string }): Promise<AuthResult> => {
+    if (!input.assignedLabId.trim()) return { ok: false, error: 'Select exactly one assigned laboratory.' }
+    if (input.password.length < 8) return { ok: false, error: 'Password must be at least 8 characters long.' }
+    if (input.password !== input.confirmPassword) return { ok: false, error: 'Passwords do not match.' }
+    try {
+      const result = await apiRequest<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ name: input.fullName, email: input.email, username: input.username, password: input.password, role: 'Lab Technician', assignedLabId: input.assignedLabId, department: 'Laboratory Support' }) })
+      acceptResponse(result)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Registration failed.' }
+    }
+  }, [acceptResponse])
+
+  const updateAccountAssignedLab = useCallback((_emailOrName: string, _assignedLabId: string) => undefined, [])
+  const logout = useCallback(() => commitSession(null), [commitSession])
+
+  useEffect(() => {
+    const handleExpiredSession = () => commitSession(null)
+    window.addEventListener('inframind:session-expired', handleExpiredSession)
+    return () => window.removeEventListener('inframind:session-expired', handleExpiredSession)
+  }, [commitSession])
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === ACCESS_TOKEN_KEY && !event.newValue) setSession(null)
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [])
+
+  return <AuthContext.Provider value={{ session, loginWithRole, registerSuperAdmin, registerLabTechnician, updateAccountAssignedLab, logout }}>{children}</AuthContext.Provider>
 }

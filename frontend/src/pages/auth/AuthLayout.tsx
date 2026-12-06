@@ -47,7 +47,7 @@ export function AuthLayout({
         </div>
 
         <p className="text-center text-[length:var(--font-2xs)] leading-4 text-[#64748B]">
-          Frontend prototype authentication using local browser storage — not for production security.
+          Sign-in is validated by the INFRAMIND AI API; your session is cleared if its token expires.
         </p>
       </div>
     </div>

@@ -1,15 +1,16 @@
-# Campus-Lab-AI
+# INFRAMIND AI
 
-Campus-Lab-AI is a campus lab monitoring and AI troubleshooting system for authorized campus staff. This repository currently contains the initial React frontend foundation.
+Campus-Lab-AI is a campus laboratory monitoring and AI troubleshooting competition prototype for Super Admin, Lab Technician, and Faculty users. It uses the existing React/TypeScript/Vite frontend with a local Python 3.12, FastAPI, SQLAlchemy, and SQLite backend.
 
-## Frontend
+Monitoring data and agent decisions are simulated. Diagnosis is deterministic and evidence-based. The application does not connect to real computers or execute remote repairs.
+
+## Run locally
+
+See [backend/README.md](backend/README.md) for Python environment setup, dependencies, database setup, demo credentials, and backend startup. Run the frontend separately with:
 
 ```powershell
 cd frontend
-npm install
 npm run dev
 ```
 
-The frontend uses React, TypeScript, Vite, Tailwind CSS, and React Router. Placeholder role routes are `/super-admin`, `/lab-technician`, and `/faculty`.
-
-See [AGENTS.md](AGENTS.md) for project rules and [docs/Overview.md](docs/Overview.md) for scope.
+Use `frontend/.env.example` to configure the API base URL. See [docs/API-Contracts.md](docs/API-Contracts.md) and [AGENTS.md](AGENTS.md) for API conventions and project rules.

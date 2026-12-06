@@ -26,10 +26,10 @@ export function RoleLoginPage({ roleId }: RoleLoginPageProps) {
 
   const isFaculty = roleId === 'faculty'
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError(null)
-    const result = loginWithRole(roleId, identifier, password)
+    const result = await loginWithRole(roleId, identifier, password)
     if (!result.ok) {
       setError(result.error ?? 'Unable to sign in.')
       return

@@ -350,11 +350,11 @@ export function SettingsPage() {
                   Gmail Notification Delivery
                 </span>
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] ring-1 ring-inset ring-[#F59E0B]/30">
-                  Pending Backend / Email-Service Integration
+                  {dataset?.settings.gmailIntegrationStatus === 'configured' ? 'SMTP Configured' : 'Disabled · SMTP Credentials Missing'}
                 </span>
               </div>
               <p className="mt-1 text-[#64748B]">
-                In-app laboratory-based notifications are active across sessions. Outbound Gmail alerts are queued behind a backend email adapter placeholder (`EmailNotificationTransport`) — no Gmail credentials or API secrets are configured in this frontend prototype.
+                In-app laboratory-based notifications remain active independently. A server-side SMTP adapter is available, but outbound email stays disabled until SMTP host, sender, username, and password are configured in the backend environment. Credentials are never stored in the frontend.
               </p>
             </div>
           </CardContent>

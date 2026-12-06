@@ -14,31 +14,6 @@ import type {
 } from '../types/labContract'
 import type { RoleId } from '../types/navigation'
 
-export interface EmailDeliveryResult {
-  delivered: false
-  status: 'pending_backend_integration'
-  reason: string
-}
-
-/**
- * Clean interface for future backend email / Gmail delivery.
- * In this frontend-only prototype, email transport is inactive and never claims delivery.
- */
-export interface EmailNotificationTransport {
-  sendNotificationEmail(notification: AppNotification): Promise<EmailDeliveryResult>
-}
-
-export const prototypeEmailNotificationTransport: EmailNotificationTransport = {
-  async sendNotificationEmail() {
-    return {
-      delivered: false,
-      status: 'pending_backend_integration',
-      reason:
-        'Gmail notifications are pending backend and email-service integration; only in-app notifications are active.',
-    }
-  },
-}
-
 export function formatCategoryLabel(category: IssueCategory): string {
   return category === 'hardware' ? 'Hardware Issue' : 'Software Issue'
 }
