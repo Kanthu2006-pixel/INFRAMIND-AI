@@ -52,6 +52,8 @@ export type AuditEventType =
   | 'issue_reported'
   | 'issue_assigned'
   | 'issue_status_updated'
+  | 'issue_verified'
+  | 'issue_verification_failed'
   | 'diagnostic_evaluated'
   | 'diagnostic_state_updated'
   | 'software_approved'
@@ -164,6 +166,7 @@ export interface PhysicalInspectionRecord {
   inspectedByRole?: ApprovedRole
   inspectedByName?: string
   updatedAt: string
+  isSaved?: boolean
 }
 
 export interface IssueHistoryEntry {
@@ -173,6 +176,15 @@ export interface IssueHistoryEntry {
   actorName: string
   action: string
   details: string
+}
+
+export interface VerificationRecord {
+  outcome: 'verified' | 'failed' | 'inconclusive'
+  summary: string
+  evidence: string
+  verifiedByRole: ApprovedRole
+  verifiedByName: string
+  verifiedAt: string
 }
 
 export interface IssueRecord {
@@ -199,6 +211,8 @@ export interface IssueRecord {
   softwareApproval: SoftwareApprovalRecord | null
   /** Present only for Hardware Issues (notification + physical inspection workflow). */
   physicalInspection: PhysicalInspectionRecord | null
+  /** Recorded simulated software verification; at most one record per issue. */
+  verification?: VerificationRecord | null
   history: readonly IssueHistoryEntry[]
 }
 

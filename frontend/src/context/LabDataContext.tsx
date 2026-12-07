@@ -135,6 +135,21 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
           actorName,
         ),
       ),
+    verifySoftwareIssue: async (issueId, actorRole, actorName) => {
+      setIsMutating(true)
+      setError(null)
+      try {
+        const result = await restLabApiService.verifySoftwareIssue(issueId, actorRole, actorName)
+        setDataset(result.dataset)
+        return { ok: result.outcome === 'verified', outcome: result.outcome, summary: result.summary }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Verification request failed.'
+        setError(message)
+        return { ok: false, summary: message }
+      } finally {
+        setIsMutating(false)
+      }
+    },
     decideSoftwareIssue: (payload) =>
       runMutation(() => restLabApiService.decideSoftwareIssue(payload)),
     updatePhysicalInspection: (payload) =>

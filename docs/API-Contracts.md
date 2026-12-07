@@ -32,7 +32,8 @@ The backend uses authenticated identity from JWT claims. Legacy actor role/name/
 - POST /api/v1/computers and POST /api/v1/computers/import, PATCH /api/v1/computers/{id}.
 - POST /api/v1/issues, PATCH /api/v1/issues/{id}/status, PATCH /api/v1/issues/{id}/assignment, POST /api/v1/issues/{id}/diagnose.
 - POST /api/v1/issues/{id}/software-decision and PATCH /api/v1/issues/{id}/physical-inspection.
-- POST /api/v1/issues/{id}/verify records simulated outcome and evidence. No repair action is executed.
+- POST /api/v1/issues/{id}/verify requires an approved software issue, records one simulated outcome with authenticated actor and timestamp, and returns the refreshed issue. Verified resolves it; failed/inconclusive remains unresolved. Duplicate attempts return 409. No repair action is executed.
+- PATCH /api/v1/issues/{id}/physical-inspection is a one-time save per hardware issue. After it is saved, another submission returns 409; history retains the saved inspection event.
 - POST /api/v1/notifications/{id}/read and POST /api/v1/notifications/read-all.
 - POST /api/v1/users, PATCH /api/v1/users/{id}, PATCH /api/v1/settings.
 - POST /api/v1/workspace/reset-demo is Super Admin only.

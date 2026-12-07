@@ -73,7 +73,17 @@ def issue_record(issue: Issue) -> dict:
             "inspectedByRole": inspection.inspected_by.role if inspection and inspection.inspected_by else None,
             "inspectedByName": inspection.inspected_by.name if inspection and inspection.inspected_by else None,
             "updatedAt": stamp(inspection.updated_at) if inspection else "",
+            "isSaved": bool(inspection and inspection.inspected_by_user_id),
         }
+    verification = max(issue.verifications, key=lambda row: row.created_at, default=None)
+    verification_record = {
+        "outcome": verification.outcome,
+        "summary": verification.summary or "Previous verification result recorded.",
+        "evidence": verification.evidence,
+        "verifiedByRole": verification.actor.role if verification.actor else "Super Admin",
+        "verifiedByName": verification.actor.name if verification.actor else "Legacy Record",
+        "verifiedAt": stamp(verification.created_at),
+    } if verification else None
     return {
         "id": issue.id, "source": issue.source, "detectionRuleId": issue.detection_rule_id,
         "observedCondition": issue.observed_condition, "detectedAt": stamp(issue.detected_at),
@@ -85,6 +95,7 @@ def issue_record(issue: Issue) -> dict:
         "reportedAt": stamp(issue.reported_at), "updatedAt": stamp(issue.updated_at),
         "diagnostic": diagnostic, "softwareApproval": approval_record,
         "physicalInspection": inspection_record,
+        "verification": verification_record,
         "history": [{"id": row.id, "timestamp": stamp(row.created_at), "actorRole": row.actor_role, "actorName": row.actor_name, "action": row.action, "details": row.details} for row in issue.history],
     }
 

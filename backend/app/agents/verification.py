@@ -3,4 +3,6 @@ def evaluate(outcome: str, evidence: str) -> dict:
         return {"outcome": "inconclusive", "summary": "No verification evidence was supplied."}
     if outcome == "verified":
         return {"outcome": "verified", "summary": "Simulated follow-up evidence was recorded; no real endpoint action occurred."}
-    return {"outcome": outcome, "summary": "Issue remains open for follow-up based on recorded simulated evidence."}
+    if outcome == "failed":
+        return {"outcome": outcome, "summary": f"Simulated verification failed: {evidence.strip()}"}
+    return {"outcome": outcome, "summary": f"Verification was inconclusive: {evidence.strip()}"}

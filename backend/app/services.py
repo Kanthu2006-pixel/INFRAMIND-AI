@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .agents.detection import detect, matched_rules
@@ -115,17 +116,27 @@ def run_monitoring(db: Session, actor: User | None, lab_ids: set[str] | None = N
 
 def verify_issue(db: Session, issue: Issue, actor: User, outcome: str, evidence: str) -> dict:
     result = evaluate(outcome, evidence)
-    if result["outcome"] == "verified" and issue.category == "software" and (not issue.approval or issue.approval.status != "approved"):
+    if issue.category == "software" and (not issue.approval or issue.approval.status != "approved"):
         raise ValueError("Software remediation must be approved before verification")
-    db.add(Verification(issue_id=issue.id, outcome=result["outcome"], evidence=evidence))
+    if issue.verifications:
+        raise ValueError("A verification result has already been recorded for this issue")
+    verification = Verification(issue=issue, actor=actor, outcome=result["outcome"], evidence=evidence, summary=result["summary"])
+    db.add(verification)
     if issue.category == "software" and result["outcome"] == "verified":
         issue.status = "resolved"
         if issue.diagnostic:
             report = dict(issue.diagnostic.report)
             report["processingState"] = "Verified"
             issue.diagnostic.report = report
+    elif issue.status in {"open", "assigned"}:
+        issue.status = "in_progress"
     issue.updated_at = utcnow()
     history(db, issue, actor, f"Verification {result['outcome']}", result["summary"] + " " + evidence)
-    audit(db, actor, "issue_status_updated", "issue", issue.id, result["summary"])
-    db.commit()
-    return result
+    audit_event = "issue_verified" if result["outcome"] == "verified" and issue.category == "software" else "issue_verification_failed"
+    audit(db, actor, audit_event, "issue", issue.id, result["summary"])
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ValueError("A verification result has already been recorded for this issue") from exc
+    return {**result, "issue": issue}

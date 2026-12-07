@@ -107,6 +107,7 @@ class Issue(Base):
     approval: Mapped["Approval | None"] = relationship(back_populates="issue", uselist=False, cascade="all, delete-orphan")
     inspection: Mapped["PhysicalInspection | None"] = relationship(back_populates="issue", uselist=False, cascade="all, delete-orphan")
     history: Mapped[list["IssueHistory"]] = relationship(back_populates="issue", cascade="all, delete-orphan", order_by="IssueHistory.created_at")
+    verifications: Mapped[list["Verification"]] = relationship(back_populates="issue", cascade="all, delete-orphan", order_by="Verification.created_at")
 
 
 class Diagnostic(Base):
@@ -240,8 +241,13 @@ class SettingsRecord(Base):
 
 class Verification(Base):
     __tablename__ = "verifications"
+    __table_args__ = (Index("uq_verification_issue", "issue_id", unique=True),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     issue_id: Mapped[str] = mapped_column(ForeignKey("issues.id"), index=True)
+    actor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     outcome: Mapped[str] = mapped_column(String)
     evidence: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    issue: Mapped[Issue] = relationship(back_populates="verifications")
+    actor: Mapped[User | None] = relationship(foreign_keys=[actor_user_id])

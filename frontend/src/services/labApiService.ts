@@ -83,6 +83,7 @@ export interface LabApiService {
     actorRole: ApprovedRole,
     actorName: string,
   ): Promise<WorkspaceDataset>
+  verifySoftwareIssue(issueId: string, actorRole: ApprovedRole, actorName: string): Promise<{ dataset: WorkspaceDataset; outcome: 'verified' | 'failed' | 'inconclusive'; summary: string }>
   decideSoftwareIssue(payload: SoftwareDecisionPayload): Promise<WorkspaceDataset>
   updatePhysicalInspection(
     payload: UpdatePhysicalInspectionPayload,
@@ -1283,6 +1284,24 @@ export const mockLabApiService: LabApiService = {
     })
   },
 
+  async verifySoftwareIssue(issueId, actorRole, actorName) {
+    await delay(100)
+    const issue = store.issues.find((item) => item.id === issueId)
+    if (!issue) throw new Error(`Issue "${issueId}" was not found.`)
+    if (issue.category !== 'software') throw new Error('Hardware issues require physical inspection.')
+    if (issue.softwareApproval?.status !== 'approved') throw new Error('Software approval is required before verification.')
+    if (issue.verification) throw new Error('Verification has already been recorded for this issue.')
+    const now = formatNow()
+    const verification = { outcome: 'verified' as const, evidence: 'Simulated post-remediation check passed.', summary: 'Simulated post-remediation check passed.', verifiedByRole: actorRole, verifiedByName: actorName, verifiedAt: now }
+    const updated: IssueRecord = { ...issue, status: 'resolved', verification, updatedAt: now, history: [...issue.history, createHistoryEntry(actorRole, actorName, 'Verification verified', verification.evidence)] }
+    const dataset = await commit({
+      ...store,
+      issues: store.issues.map((row) => row.id === issueId ? updated : row),
+      auditLogs: [createAuditEntry('issue_verified', actorRole, actorName, 'issue', issueId, verification.evidence), ...store.auditLogs],
+    })
+    return { dataset, outcome: verification.outcome, summary: verification.summary }
+  },
+
   async decideSoftwareIssue(payload: SoftwareDecisionPayload) {
     await delay(100)
     const targetIssue = store.issues.find((item) => item.id === payload.issueId)
@@ -1395,6 +1414,9 @@ export const mockLabApiService: LabApiService = {
     if (normalizeIssueCategory(targetIssue.category) !== 'hardware') {
       throw new Error('Physical inspection updates apply only to Hardware Issues.')
     }
+    if (targetIssue.physicalInspection?.isSaved || targetIssue.physicalInspection?.inspectedByName) {
+      throw new Error('Physical inspection has already been saved for this issue.')
+    }
 
     const now = formatNow()
     const computer = store.computers.find((c) => c.id === targetIssue.computerId)
@@ -1410,6 +1432,7 @@ export const mockLabApiService: LabApiService = {
       inspectedByRole: payload.actorRole,
       inspectedByName: actorName,
       updatedAt: now,
+      isSaved: true,
     }
 
     const nextIssueStatus: IssueStatus =

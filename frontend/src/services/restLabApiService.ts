@@ -25,6 +25,13 @@ export const restLabApiService: LabApiService = {
   assignIssue: (issueId, assigneeName) => mutate(`/issues/${issueId}/assignment`, 'PATCH', { assigneeName }),
   runRuleDiagnostic: (issueId) => mutate(`/issues/${issueId}/diagnose`),
   updateDiagnosticState: (issueId, nextState) => mutate(`/issues/${issueId}/diagnostic-state`, 'PATCH', { nextState }),
+  verifySoftwareIssue: async (issueId) => {
+    const result = await apiRequest<{ outcome: 'verified' | 'failed' | 'inconclusive'; summary: string }>(`/issues/${issueId}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ outcome: 'verified', evidence: 'Simulated post-remediation check passed.' }),
+    })
+    return { ...result, dataset: await dataset() }
+  },
   decideSoftwareIssue: ({ issueId, decision, decisionNote }) => mutate(`/issues/${issueId}/software-decision`, 'POST', { decision, decisionNote }),
   updatePhysicalInspection: ({ issueId, inspectionStatus, findings }) => mutate(`/issues/${issueId}/physical-inspection`, 'PATCH', { inspectionStatus, findings }),
   updateComputerStatus: (computerId, status) => mutate(`/computers/${computerId}`, 'PATCH', { status }),

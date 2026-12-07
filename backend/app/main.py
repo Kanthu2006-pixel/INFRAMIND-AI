@@ -243,6 +243,8 @@ def physical_inspection(issue_id: str, payload: InspectionRequest, user: User = 
     issue = find_issue(db, issue_id, user)
     if issue.category != "hardware": raise HTTPException(409, "Physical inspection applies only to hardware issues")
     if user.role == "Faculty": raise HTTPException(403, "Faculty cannot record physical inspection")
+    if issue.inspection and issue.inspection.inspected_by_user_id:
+        raise HTTPException(409, "Physical inspection has already been saved for this issue")
     if payload.inspectionStatus in {"Physical Fault Confirmed", "Hardware Verified Physically"} and not payload.findings.strip():
         raise HTTPException(422, "Physical inspection findings are required for confirmation")
     if issue.inspection is None: issue.inspection = PhysicalInspection(suspected_fault=issue.title)
@@ -262,7 +264,11 @@ def physical_inspection(issue_id: str, payload: InspectionRequest, user: User = 
 def verify(issue_id: str, payload: VerificationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     issue = find_issue(db, issue_id, user)
     if issue.category == "hardware": raise HTTPException(409, "Hardware issues resolve through recorded physical inspection")
-    return verify_issue(db, issue, user, payload.outcome, payload.evidence)
+    try:
+        result = verify_issue(db, issue, user, payload.outcome, payload.evidence)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"outcome": result["outcome"], "summary": result["summary"], "issue": issue_record(refresh_issue(db, issue.id))}
 
 
 @app.post("/api/v1/computers")

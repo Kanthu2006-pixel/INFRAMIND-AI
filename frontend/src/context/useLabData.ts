@@ -60,6 +60,7 @@ export interface LabDataContextValue {
     actorRole: ApprovedRole,
     actorName: string,
   ) => Promise<boolean>
+  verifySoftwareIssue: (issueId: string, actorRole: ApprovedRole, actorName: string) => Promise<{ ok: boolean; outcome?: 'verified' | 'failed' | 'inconclusive'; summary: string }>
   decideSoftwareIssue: (payload: SoftwareDecisionPayload) => Promise<boolean>
   updatePhysicalInspection: (
     payload: UpdatePhysicalInspectionPayload,

@@ -77,6 +77,54 @@ def test_hardware_never_uses_software_approval_and_inspection_verifies(client: T
     result = client.patch(f"/api/v1/issues/{created['id']}/physical-inspection", headers=admin, json={"inspectionStatus": "Hardware Verified Physically", "findings": "Physical inspection completed and findings recorded"})
     assert result.status_code == 200, result.text
     assert result.json()["status"] == "resolved"
+    assert result.json()["physicalInspection"]["isSaved"] is True
+    refreshed = client.get("/api/v1/workspace", headers=admin).json()
+    saved_issue = next(row for row in refreshed["issues"] if row["id"] == created["id"])
+    assert saved_issue["physicalInspection"]["findings"] == "Physical inspection completed and findings recorded"
+    assert saved_issue["physicalInspection"]["isSaved"] is True
+    duplicate = client.patch(f"/api/v1/issues/{created['id']}/physical-inspection", headers=admin, json={"inspectionStatus": "In Progress", "findings": "Duplicate inspection should be blocked"})
+    assert duplicate.status_code == 409
+
+
+def test_approved_software_verification_succeeds_for_all_roles_and_prevents_duplicates(client: TestClient):
+    for role in ("Super Admin", "Lab Technician", "Faculty"):
+        headers = login(client, role)
+        created = client.post("/api/v1/issues", headers=headers, json={"computerId": "SE302-PC-01", "title": f"{role} verification flow", "description": "Simulated post repair verification", "category": "software", "priority": "medium"})
+        assert created.status_code == 200, created.text
+        issue_id = created.json()["id"]
+        approved = client.post(f"/api/v1/issues/{issue_id}/software-decision", headers=headers, json={"decision": "approved"})
+        assert approved.status_code == 200, approved.text
+        assert approved.json()["status"] != "resolved", "Approval alone must not resolve an issue"
+        response = client.post(f"/api/v1/issues/{issue_id}/verify", headers=headers, json={"outcome": "verified", "evidence": "Simulated post-remediation check passed."})
+        assert response.status_code == 200, response.text
+        assert response.json()["outcome"] == "verified"
+        saved = response.json()["issue"]
+        assert saved["status"] == "resolved"
+        assert saved["verification"]["verifiedByRole"] == role
+        assert saved["verification"]["verifiedAt"]
+        persisted = client.get("/api/v1/workspace", headers=headers).json()
+        record = next(row for row in persisted["issues"] if row["id"] == issue_id)
+        assert record["status"] == "resolved" and record["verification"]["outcome"] == "verified"
+        assert any(row["eventType"] == "issue_verified" and row["targetId"] == issue_id and row["actorRole"] == role for row in persisted["auditLogs"])
+        duplicate = client.post(f"/api/v1/issues/{issue_id}/verify", headers=headers, json={"outcome": "verified", "evidence": "Repeat should not be accepted."})
+        assert duplicate.status_code == 409
+
+
+def test_failed_verification_is_recorded_without_resolving(client: TestClient):
+    headers = login(client, "Lab Technician")
+    issue = client.post("/api/v1/issues", headers=headers, json={"computerId": "SE302-PC-01", "title": "Failed simulated verification", "description": "Sample follow-up remains abnormal", "category": "software", "priority": "high"}).json()
+    issue_id = issue["id"]
+    assert client.post(f"/api/v1/issues/{issue_id}/software-decision", headers=headers, json={"decision": "approved"}).status_code == 200
+    result = client.post(f"/api/v1/issues/{issue_id}/verify", headers=headers, json={"outcome": "failed", "evidence": "Simulated check still reports the original fault."})
+    assert result.status_code == 200, result.text
+    assert result.json()["outcome"] == "failed"
+    assert result.json()["issue"]["status"] == "in_progress"
+    assert result.json()["issue"]["verification"]["outcome"] == "failed"
+    assert "Simulated check still reports the original fault" in result.json()["summary"]
+    assert result.json()["issue"]["verification"]["verifiedByRole"] == "Lab Technician"
+    dataset = client.get("/api/v1/workspace", headers=headers).json()
+    assert any(row["eventType"] == "issue_verification_failed" and row["targetId"] == issue_id for row in dataset["auditLogs"])
+    assert client.post(f"/api/v1/issues/{issue_id}/verify", headers=headers, json={"outcome": "verified", "evidence": "Duplicate attempt"}).status_code == 409
 
 
 def test_telemetry_is_marked_simulated_and_role_restrictions_are_enforced(client: TestClient):

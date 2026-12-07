@@ -150,6 +150,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
     assignIssue,
     runRuleDiagnostic,
     updateDiagnosticState,
+    verifySoftwareIssue,
     decideSoftwareIssue,
     updatePhysicalInspection,
     clearError,
@@ -362,12 +363,13 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
   }
 
   const handleCompleteSoftwareRemediation = async (issue: IssueRecord) => {
-    await updateDiagnosticState(issue.id, 'Verified', roleLabel, actorName)
-    const ok = await updateIssueStatus(issue.id, 'resolved', roleLabel, actorName)
-    if (ok) {
+    const result = await verifySoftwareIssue(issue.id, roleLabel, actorName)
+    if (result.ok) {
       setFeedbackMessage(
-        `Software remediation on ${issue.computerId} marked Resolved (prototype verification recorded).`,
+        `${result.summary} ${issue.computerId} is resolved. No remote repair was executed.`,
       )
+    } else if (result.outcome) {
+      setFeedbackMessage(`${result.summary} ${issue.computerId} remains unresolved; review the verification evidence.`)
     }
   }
 
@@ -1233,6 +1235,14 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                           ) : null}
                         </div>
                       ) : null}
+
+                      {selectedIssue.verification ? (
+                        <div className="rounded-md bg-white px-3 py-2.5 text-xs text-[#183153] ring-1 ring-inset ring-[#E2EAF3]">
+                          <p className="font-semibold">Simulated verification: {selectedIssue.verification.outcome}</p>
+                          <p className="mt-1 text-[#64748B]">{selectedIssue.verification.summary}</p>
+                          <p className="mt-1 text-[#64748B]">Recorded by {selectedIssue.verification.verifiedByName} ({selectedIssue.verification.verifiedByRole}) · {selectedIssue.verification.verifiedAt}</p>
+                        </div>
+                      ) : null}
                     </div>
 
                     {selectedIssue.diagnostic ? (
@@ -1412,9 +1422,9 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                             </div>
                           ) : null}
 
-                          {!isFaculty &&
-                          approval.status === 'approved' &&
-                          selectedIssue.status !== 'resolved' ? (
+                          {approval.status === 'approved' &&
+                          selectedIssue.status !== 'resolved' &&
+                          !selectedIssue.verification ? (
                             <div className="border-t border-[#E2EAF3] pt-3">
                               <button
                                 type="button"
@@ -1473,10 +1483,10 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         </div>
                       </div>
 
-                      {selectedIssue.physicalInspection?.findings ? (
+                      {selectedIssue.physicalInspection?.findings || selectedIssue.physicalInspection?.inspectedByName ? (
                         <div className="rounded-md bg-white px-3 py-2 text-xs text-[#183153] ring-1 ring-inset ring-[#E2EAF3]">
                           <span className="font-semibold">Recorded Physical Findings:</span>{' '}
-                          {selectedIssue.physicalInspection.findings}{' '}
+                          {selectedIssue.physicalInspection.findings || 'No findings text was recorded.'}{' '}
                           <span className="text-[#64748B]">
                             ({selectedIssue.physicalInspection.inspectedByName ?? 'Technician'} ·{' '}
                             {selectedIssue.physicalInspection.updatedAt})
@@ -1484,7 +1494,7 @@ export function IssueSolutionPage({ roleId }: IssueSolutionPageProps) {
                         </div>
                       ) : null}
 
-                      {!isFaculty ? (
+                      {!isFaculty && !selectedIssue.physicalInspection?.isSaved && !selectedIssue.physicalInspection?.inspectedByName ? (
                         <div className="space-y-3 border-t border-[#E2EAF3] pt-3">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>

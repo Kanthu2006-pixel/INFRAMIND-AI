@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import get_settings
@@ -36,3 +36,13 @@ def initialize_database() -> None:
     from . import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    # SQLite create_all does not add columns to an existing prototype database.
+    columns = {column["name"] for column in inspect(engine).get_columns("verifications")}
+    if "actor_user_id" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE verifications ADD COLUMN actor_user_id VARCHAR REFERENCES users(id)"))
+    if "summary" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE verifications ADD COLUMN summary TEXT NOT NULL DEFAULT ''"))
+    with engine.begin() as connection:
+        connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_verification_issue ON verifications(issue_id)"))

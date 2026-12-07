@@ -34,6 +34,8 @@ const EVENT_LABELS: Record<AuditEventType, string> = {
   issue_reported: 'User Reported',
   issue_assigned: 'Issue Assigned',
   issue_status_updated: 'Status Updated',
+  issue_verified: 'Issue Verification Passed',
+  issue_verification_failed: 'Issue Verification Failed',
   diagnostic_evaluated: 'Diagnostic Evaluated',
   diagnostic_state_updated: 'Diagnostic State Updated',
   software_approved: 'Software Approved',
